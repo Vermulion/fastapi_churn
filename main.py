@@ -14,7 +14,7 @@ def ml_churn_service_health_check():
     return {"message": "ml churn service is running"}
 
 @app.post("/predict")
-def predict(features: FeatureVectorChurn) -> DatasetRowChurn:
+def predict(features: FeatureVectorChurn) -> FeatureVectorChurn:
     return features
 
 @app.get("/dataset/preview")
