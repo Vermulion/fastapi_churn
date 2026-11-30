@@ -7,6 +7,7 @@ from sklearn.model_selection import train_test_split
 import pandas as pd
 
 from schemas import DatasetRowChurn
+from model import fit_preprocessor
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "churn_dataset.csv"
 
@@ -107,3 +108,10 @@ class ChurnDataset:
             "test_size": len(X_test),
             "churn_split": check_churn_split(y_train, y_test)
         }
+
+    def preprocess(self):
+        X_train, X_test, y_train, y_test, num_cols, cat_cols = self.split()
+        preprocess = fit_preprocessor(X_train, num_cols, cat_cols)
+        X_train_p = preprocess.transform(X_train)
+        X_test_p = preprocess.transform(X_test)
+        return X_train_p, X_test_p, y_train, y_test, preprocess

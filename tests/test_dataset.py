@@ -84,3 +84,12 @@ def test_split_info_endpoint():
     assert body["churn_split"]["train"]["counts"]["0"] + body[
         "churn_split"
     ]["train"]["counts"]["1"] == 1600
+    
+def test_preprocess_shapes():
+    X_train_p, X_test_p, y_train, y_test, preprocess = ChurnDataset().preprocess()
+    assert X_train_p.shape[0] == 1600
+    assert X_test_p.shape[0] == 400
+    assert X_train_p.shape[0] == len(y_train)
+    assert X_test_p.shape[0] == len(y_test)
+    assert X_train_p.shape[1] == X_test_p.shape[1]
+    assert X_train_p.shape[1] > len(NUM_COLS) + len(CAT_COLS)
