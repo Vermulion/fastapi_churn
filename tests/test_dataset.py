@@ -1,3 +1,5 @@
+from model import train_churn_model
+import main
 from dataset import (
     CAT_COLS,
     NUM_COLS,
@@ -93,3 +95,37 @@ def test_preprocess_shapes():
     assert X_test_p.shape[0] == len(y_test)
     assert X_train_p.shape[1] == X_test_p.shape[1]
     assert X_train_p.shape[1] > len(NUM_COLS) + len(CAT_COLS)
+
+def test_train_churn_model_returns_fitted_pipeline():
+    X_train, X_test, y_train, y_test, num_cols, cat_cols = ChurnDataset().split()
+    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    y_pred = clf.predict(X_test)
+    assert len(y_pred) == len(y_test)
+    assert set(y_pred).issubset({0, 1})
+
+def test_model_train_endpoint_returns_accuracy_and_f1():
+    response = client.post("/model/train")
+    assert response.status_code == 200
+    body = response.json()
+    assert 0.0 <= body["accuracy"] <= 1.0
+    assert 0.0 <= body["f1"] <= 1.0
+
+HEADER = (
+    "monthly_fee,usage_hours,support_requests,account_age_months,"
+    "failed_payments,region,device_type,payment_method,autopay_enabled,churn\n"
+)
+
+def test_train_empty_csv_returns_400(tmp_path, monkeypatch):
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text(HEADER)
+    monkeypatch.setattr(main, "dataset", ChurnDataset(empty_csv))
+
+    response = client.post("/model/train")
+    assert response.status_code == 400
+    assert "not ready" in response.json()["detail"].lower() or "empty" in response.json()["detail"].lower()
+
+
+def test_missing_csv_is_not_ready(tmp_path):
+    ds = ChurnDataset(tmp_path / "no_file.csv")
+    assert ds.df.empty
+    assert ds.is_ready() is False

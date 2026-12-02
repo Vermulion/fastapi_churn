@@ -65,6 +65,8 @@ def check_churn_split(y_train: pd.Series, y_test: pd.Series) -> dict[str, Any]:
 
 def load_dataframe(path: Path | str | None = None) -> pd.DataFrame:
     csv_path = path if path is not None else DATA_PATH
+    if not csv_path.exists():
+        return pd.DataFrame()
     return pd.read_csv(csv_path)
 
 def to_records(df: pd.DataFrame) -> list[dict]:
@@ -72,6 +74,9 @@ def to_records(df: pd.DataFrame) -> list[dict]:
 
 def to_rows(df: pd.DataFrame) -> list[DatasetRowChurn]:
     return[DatasetRowChurn.model_validate(record) for record in to_records(df)]
+
+def is_empty(df: pd.DataFrame) -> bool:
+    return df is None or len(df) == 0
 
 class ChurnDataset:
     """Holds the CSV as a DataFrame, dicts, and Pydantic rows."""
@@ -115,3 +120,6 @@ class ChurnDataset:
         X_train_p = preprocess.transform(X_train)
         X_test_p = preprocess.transform(X_test)
         return X_train_p, X_test_p, y_train, y_test, preprocess
+
+    def is_ready(self) -> bool:
+        return self.path.exists() and not is_empty(self.df)

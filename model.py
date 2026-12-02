@@ -1,5 +1,7 @@
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.linear_model import LogisticRegression
 
 def build_preprocessor(num_cols, cat_cols) -> ColumnTransformer:
     return ColumnTransformer(
@@ -13,3 +15,21 @@ def fit_preprocessor(X_train, num_cols, cat_cols):
     preprocess = build_preprocessor(num_cols, cat_cols)
     preprocess.fit(X_train)
     return preprocess
+
+def build_model_pipeline(num_cols, cat_cols) -> Pipeline:
+    return Pipeline(
+        [
+            ("preprocess", build_preprocessor(num_cols, cat_cols)),
+            ("model", LogisticRegression(max_iter=1000)),
+        ]
+    )
+
+def train_churn_model(X_train, y_train, num_cols, cat_cols) -> Pipeline:
+    clf = build_model_pipeline(num_cols, cat_cols)
+    clf.fit(X_train, y_train)  # original DataFrame, not _p
+    return clf
+
+def train(dataset):
+    X_train, X_test, y_train, y_test, num_cols, cat_cols = dataset.split()
+    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    return clf, X_test, y_test

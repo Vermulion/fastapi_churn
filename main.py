@@ -1,13 +1,23 @@
 from __future__ import annotations
 
 from typing import Any
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from sklearn.metrics import accuracy_score, f1_score
 
+from model import train
 from schemas import FeatureVectorChurn, DatasetRowChurn
 from dataset import ChurnDataset
 
 app = FastAPI() 
 dataset = ChurnDataset()
+
+def require_dataset() -> ChurnDataset:
+    global dataset
+    if dataset is None:
+        raise HTTPException(status_code=400, detail="Dataset is not loaded yet")
+    if not dataset.is_ready():
+        raise HTTPException(status_code=400, detail="Dataset is not ready")
+    return dataset
 
 @app.get("/")
 def ml_churn_service_health_check():
@@ -28,3 +38,18 @@ def dataset_info() -> dict[str, Any]:
 @app.get("/dataset/split-info")
 def dataset_split_info() -> dict[str, Any]:
     return dataset.split_info()
+
+# keep a fitted pipeline for a later /predict step (does not change /predict today)
+clf_fitted = None
+
+@app.post("/model/train")
+def train_model() -> dict[str, Any]:
+    global clf_fitted
+    ds = require_dataset()
+    clf, X_test, y_test = train(ds)
+    clf_fitted = clf
+    y_pred = clf.predict(X_test)  # raw X_test; Pipeline transforms inside
+    return {
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "f1": float(f1_score(y_test, y_pred)),
+    }
