@@ -3,12 +3,29 @@ from __future__ import annotations
 from typing import Any
 from fastapi import FastAPI, HTTPException
 from sklearn.metrics import accuracy_score, f1_score
+from contextlib import asynccontextmanager
 
 from model import train
 from schemas import FeatureVectorChurn, DatasetRowChurn
 from dataset import ChurnDataset
+from model import (
+    MODEL_PATH,
+    save_churn_model,
+    train,
+    try_load_churn_model,
+)
 
-app = FastAPI() 
+
+# keep a fitted pipeline for a later /predict step (does not change /predict today)
+clf_fitted = None
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global clf_fitted
+    clf_fitted = try_load_churn_model(MODEL_PATH)
+    yield
+
+app = FastAPI(lifespan=lifespan)
 dataset = ChurnDataset()
 
 def require_dataset() -> ChurnDataset:
@@ -39,15 +56,13 @@ def dataset_info() -> dict[str, Any]:
 def dataset_split_info() -> dict[str, Any]:
     return dataset.split_info()
 
-# keep a fitted pipeline for a later /predict step (does not change /predict today)
-clf_fitted = None
-
 @app.post("/model/train")
 def train_model() -> dict[str, Any]:
     global clf_fitted
     ds = require_dataset()
     clf, X_test, y_test = train(ds)
     clf_fitted = clf
+    save_churn_model(clf, MODEL_PATH)
     y_pred = clf.predict(X_test)  # raw X_test; Pipeline transforms inside
     return {
         "accuracy": float(accuracy_score(y_test, y_pred)),

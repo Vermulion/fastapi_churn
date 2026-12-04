@@ -1,7 +1,14 @@
+from __future__ import annotations
+
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
+from pathlib import Path
+
+import joblib
+
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn._model.joblib"
 
 def build_preprocessor(num_cols, cat_cols) -> ColumnTransformer:
     return ColumnTransformer(
@@ -33,3 +40,20 @@ def train(dataset):
     X_train, X_test, y_train, y_test, num_cols, cat_cols = dataset.split()
     clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
     return clf, X_test, y_test
+
+def save_churn_model(model, filepath: Path | str = MODEL_PATH) -> None:
+    filepath = Path(filepath)
+    filepath.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, filepath, compress=3)
+
+def load_churn_model(filepath: Path | str = MODEL_PATH):
+    filepath = Path(filepath)
+    if not filepath.exists():
+        raise FileNotFoundError(f"Model was not found in the path: {filepath}")
+    return joblib.load(filepath)
+
+def try_load_churn_model(filepath: Path | str = MODEL_PATH):
+    filepath = Path(filepath)
+    if not filepath.exists():
+        return None
+    return load_churn_model(filepath)

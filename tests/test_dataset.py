@@ -1,5 +1,15 @@
+from __future__ import annotations
 from model import train_churn_model
 import main
+from model import (
+    load_churn_model, 
+    save_churn_model,
+    train_churn_model,
+    try_load_churn_model,
+)
+
+from dataset import ChurnDataset
+
 from dataset import (
     CAT_COLS,
     NUM_COLS,
@@ -103,16 +113,20 @@ def test_train_churn_model_returns_fitted_pipeline():
     assert len(y_pred) == len(y_test)
     assert set(y_pred).issubset({0, 1})
 
-def test_model_train_endpoint_returns_accuracy_and_f1():
+def test_model_train_endpoint_returns_accuracy_and_f1(tmp_path, monkeypatch):
+    path = tmp_path / "churn_model.joblib"
+    monkeypatch.setattr(main, "MODEL_PATH", path)
+
     response = client.post("/model/train")
     assert response.status_code == 200
     body = response.json()
     assert 0.0 <= body["accuracy"] <= 1.0
     assert 0.0 <= body["f1"] <= 1.0
+    assert path.exists()
 
 HEADER = (
     "monthly_fee,usage_hours,support_requests,account_age_months,"
-    "failed_payments,region,device_type,payment_method,autopay_enabled,churn\n"
+    "failed_pafyments,region,device_type,payment_method,autopay_enabled,churn\n"
 )
 
 def test_train_empty_csv_returns_400(tmp_path, monkeypatch):
@@ -129,3 +143,42 @@ def test_missing_csv_is_not_ready(tmp_path):
     ds = ChurnDataset(tmp_path / "no_file.csv")
     assert ds.df.empty
     assert ds.is_ready() is False
+
+def test_save_and_load_churn_model_roundtrip(tmp_path):
+    X_train, X_test, y_train, y_test, num_cols, cat_cols = ChurnDataset().split()
+    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    path = tmp_path / "churn.joblib"
+
+    save_churn_model(clf, path)
+    loaded = load_churn_model(path)
+
+    assert path.exists()
+    y_orig = clf.predict(X_test)
+    y_loaded = loaded.predict(X_test)
+    assert list(y_orig) == list(y_loaded)
+
+def test_try_load_churn_model_missing_returns_none(tmp_path):
+    assert try_load_churn_model(tmp_path / "missing.joblib") is None
+
+
+def test_try_load_churn_model_reads_saved_pipeline(tmp_path):
+    X_train, X_test, y_train, y_test, num_cols, cat_cols = ChurnDataset().split()
+    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    path = tmp_path / "churn_model.joblib"
+    save_churn_model(clf, path)
+
+    loaded = try_load_churn_model(path)
+    assert loaded is not None
+    assert list(loaded.predict(X_test)) == list(clf.predict(X_test))
+
+def test_startup_loads_model_into_clf_fitted(tmp_path, monkeypatch):
+    X_train, X_test, y_train, y_test, num_cols, cat_cols = ChurnDataset().split()
+    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    path = tmp_path / "churn_model.joblib"
+    save_churn_model(clf, path)
+    monkeypatch.setattr(main, "MODEL_PATH", path)
+    main.clf_fitted = None
+
+    with TestClient(main.app) as c:
+        assert main.clf_fitted is not None
+        assert hasattr(main.clf_fitted, "predict")
