@@ -5,11 +5,18 @@ from fastapi import FastAPI, HTTPException
 from sklearn.metrics import accuracy_score, f1_score
 from contextlib import asynccontextmanager
 from typing import Any, Union
+from datetime import datetime, timezone
 import pandas as pd
 
 
-from model import train
-from schemas import FeatureVectorChurn, DatasetRowChurn, PredictionResponseChurn
+from model import train, load_churn_metadata
+from schemas import (
+    FeatureVectorChurn,
+    DatasetRowChurn,
+    PredictionResponseChurn,
+    ModelStatus,
+)
+
 from dataset import ChurnDataset
 from model import (
     MODEL_PATH,
@@ -22,11 +29,20 @@ from model import (
 
 # keep a fitted pipeline for a later /predict step (does not change /predict today)
 clf_fitted = None
+model_trained_at = None
+model_metrics = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global clf_fitted
+    global clf_fitted, model_trained_at, model_metrics
     clf_fitted = try_load_churn_model(MODEL_PATH)
+    meta = load_churn_metadata(MODEL_PATH)
+    if meta is not None:
+        model_trained_at = meta.get("trained_at")
+        model_metrics = meta.get("metrics")
+    else:
+        model_trained_at = None
+        model_metrics = None
     yield
 
 app = FastAPI(lifespan=lifespan)
@@ -92,13 +108,31 @@ def dataset_split_info() -> dict[str, Any]:
 
 @app.post("/model/train")
 def train_model() -> dict[str, Any]:
-    global clf_fitted
+    global clf_fitted, model_trained_at, model_metrics
     ds = require_dataset()
     clf, X_test, y_test = train(ds)
     clf_fitted = clf
     save_churn_model(clf, MODEL_PATH)
-    y_pred = clf.predict(X_test)  # raw X_test; Pipeline transforms inside
-    return {
+    y_pred = clf.predict(X_test)
+    model_metrics = {
         "accuracy": float(accuracy_score(y_test, y_pred)),
         "f1": float(f1_score(y_test, y_pred)),
     }
+    model_trained_at = datetime.now(timezone.utc).isoformat()
+    save_churn_model(
+        clf,
+        MODEL_PATH,
+        metadata={
+            "trained_at": model_trained_at,
+            "metrics": model_metrics,
+        }
+    )
+    return model_metrics
+
+@app.get("/model/status")
+def model_status() -> ModelStatus:
+    return ModelStatus(
+        is_trained=clf_fitted is not None,
+        trained_at=model_trained_at,
+        metrics=model_metrics,
+    )

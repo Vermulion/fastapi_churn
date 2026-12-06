@@ -7,6 +7,7 @@ from sklearn.linear_model import LogisticRegression
 from pathlib import Path
 
 import joblib
+import json
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn_model.joblib"
 
@@ -41,10 +42,15 @@ def train(dataset):
     clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
     return clf, X_test, y_test
 
-def save_churn_model(model, filepath: Path | str = MODEL_PATH) -> None:
+def save_churn_model(model, filepath: Path | str = MODEL_PATH, metadata: dict | None = None) -> None:
     filepath = Path(filepath)
     filepath.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, filepath, compress=3)
+    if metadata is not None:
+        metadata_path(filepath).write_text(
+            json.dumps(metadata),
+            encoding="utf-8",
+        )
 
 def load_churn_model(filepath: Path | str = MODEL_PATH):
     filepath = Path(filepath)
@@ -58,7 +64,18 @@ def try_load_churn_model(filepath: Path | str = MODEL_PATH):
         return None
     return load_churn_model(filepath)
 
+def load_churn_metadata(filepath: Path | str = MODEL_PATH):
+    path = metadata_path(filepath)
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
 def predict_churn(clf, X):
     y_hat = clf.predict(X)
     proba = clf.predict_proba(X)
     return y_hat, proba
+
+def metadata_path(filepath: Path | str = MODEL_PATH) -> Path:
+    return Path(filepath).with_suffix(".meta.json")
+    # models/churn_model.joblib → models/churn_model.meta.json
+

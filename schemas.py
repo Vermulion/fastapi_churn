@@ -1,4 +1,6 @@
 from pydantic import BaseModel
+from typing import Optional
+
 
 class FeatureVectorChurn(BaseModel):
 
@@ -14,7 +16,16 @@ class FeatureVectorChurn(BaseModel):
 
 class DatasetRowChurn(FeatureVectorChurn):
     churn: int
-    
+
 class PredictionResponseChurn(BaseModel):
     churn: int
     probabilities: dict[str, float]
+
+class ModelMetrics(BaseModel):
+    accuracy: float
+    f1: float
+    
+class ModelStatus(BaseModel):
+    is_trained: bool
+    trained_at: Optional[str] = None
+    metrics: Optional[ModelMetrics] = None

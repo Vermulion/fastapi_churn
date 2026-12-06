@@ -183,6 +183,49 @@ def test_startup_loads_model_into_clf_fitted(tmp_path, monkeypatch):
         assert main.clf_fitted is not None
         assert hasattr(main.clf_fitted, "predict")
 
+def test_model_status_before_and_after_train(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "MODEL_PATH", tmp_path / "churn_model.joblib")
+    monkeypatch.setattr(main, "clf_fitted", None)
+    monkeypatch.setattr(main, "model_trained_at", None)
+    monkeypatch.setattr(main, "model_metrics", None)
+
+    before = client.get("/model/status")
+    assert before.status_code == 200
+    assert before.json()["is_trained"] is False
+    assert before.json()["trained_at"] is None
+    assert before.json()["metrics"] is None
+
+    trained = client.post("/model/train")
+    assert trained.status_code == 200
+
+    after = client.get("/model/status")
+    body = after.json()
+    assert after.status_code == 200
+    assert body["is_trained"] is True
+    assert body["trained_at"] is not None
+    assert body["metrics"]["accuracy"] == trained.json()["accuracy"]
+    assert body["metrics"]["f1"] == trained.json()["f1"]
+
+def test_status_survives_reload_via_metadata(tmp_path, monkeypatch):
+    path = tmp_path / "churn_model.joblib"
+    monkeypatch.setattr(main, "MODEL_PATH", path)
+
+    train_resp = client.post("/model/train")
+    assert train_resp.status_code == 200
+    assert path.exists()
+    assert path.with_suffix(".meta.json").exists()
+
+    main.clf_fitted = None
+    main.model_trained_at = None
+    main.model_metrics = None
+
+    with TestClient(main.app) as c:
+        body = c.get("/model/status").json()
+        assert body["is_trained"] is True
+        assert body["trained_at"] is not None
+        assert body["metrics"]["accuracy"] == train_resp.json()["accuracy"]
+        assert body["metrics"]["f1"] == train_resp.json()["f1"]
+
 def test_predict_one_and_list_return_churn_and_proba(tmp_path, monkeypatch):
     path = tmp_path / "churn_model.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", path)
