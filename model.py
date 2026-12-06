@@ -8,7 +8,7 @@ from pathlib import Path
 
 import joblib
 
-MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn._model.joblib"
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn_model.joblib"
 
 def build_preprocessor(num_cols, cat_cols) -> ColumnTransformer:
     return ColumnTransformer(
@@ -57,3 +57,8 @@ def try_load_churn_model(filepath: Path | str = MODEL_PATH):
     if not filepath.exists():
         return None
     return load_churn_model(filepath)
+
+def predict_churn(clf, X):
+    y_hat = clf.predict(X)
+    proba = clf.predict_proba(X)
+    return y_hat, proba

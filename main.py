@@ -4,15 +4,19 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from sklearn.metrics import accuracy_score, f1_score
 from contextlib import asynccontextmanager
+from typing import Any, Union
+import pandas as pd
+
 
 from model import train
-from schemas import FeatureVectorChurn, DatasetRowChurn
+from schemas import FeatureVectorChurn, DatasetRowChurn, PredictionResponseChurn
 from dataset import ChurnDataset
 from model import (
     MODEL_PATH,
     save_churn_model,
     train,
     try_load_churn_model,
+    predict_churn,
 )
 
 
@@ -36,13 +40,43 @@ def require_dataset() -> ChurnDataset:
         raise HTTPException(status_code=400, detail="Dataset is not ready")
     return dataset
 
+def require_model():
+    if clf_fitted is None:
+        raise HTTPException(status_code=503, detail="Model is not loaded")
+    return clf_fitted
+
+def _to_feature_frame(features: Union[FeatureVectorChurn, list[FeatureVectorChurn]]):
+    items = features if isinstance(features, list) else [features]
+    return pd.DataFrame([item.model_dump() for item in items]), not isinstance(features, list)
+
+def _predictions_from_model(clf, X):
+    y_hat, proba = predict_churn(clf, X)
+    class_labels = [str(int(c)) for c in clf.classes_]
+    out = []
+    for i in range(len(y_hat)):
+        out.append(
+            PredictionResponseChurn(
+                churn=int(y_hat[i]),
+                probabilities={
+                    class_labels[j]: float(proba[i, j]) for j in range(len(class_labels))
+                },
+            )
+        )
+    return out
+
 @app.get("/")
 def ml_churn_service_health_check():
     return {"message": "ml churn service is running"}
 
 @app.post("/predict")
-def predict(features: FeatureVectorChurn) -> FeatureVectorChurn:
-    return features
+def predict(
+    features: Union[FeatureVectorChurn, list[FeatureVectorChurn]],
+) -> Union[PredictionResponseChurn, list[PredictionResponseChurn]]:
+    clf = require_model()
+    X, single = _to_feature_frame(features)
+    rows = _predictions_from_model(clf, X)
+    return rows[0] if single else rows
+    
 
 @app.get("/dataset/preview")
 def dataset_preview(top: int = 5) -> list[DatasetRowChurn]:

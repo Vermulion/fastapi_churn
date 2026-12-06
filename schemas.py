@@ -14,3 +14,7 @@ class FeatureVectorChurn(BaseModel):
 
 class DatasetRowChurn(FeatureVectorChurn):
     churn: int
+    
+class PredictionResponseChurn(BaseModel):
+    churn: int
+    probabilities: dict[str, float]

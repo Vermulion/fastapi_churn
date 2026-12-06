@@ -182,3 +182,51 @@ def test_startup_loads_model_into_clf_fitted(tmp_path, monkeypatch):
     with TestClient(main.app) as c:
         assert main.clf_fitted is not None
         assert hasattr(main.clf_fitted, "predict")
+
+def test_predict_one_and_list_return_churn_and_proba(tmp_path, monkeypatch):
+    path = tmp_path / "churn_model.joblib"
+    monkeypatch.setattr(main, "MODEL_PATH", path)
+    train_resp = client.post("/model/train")
+    assert train_resp.status_code == 200
+
+    body = {
+        "monthly_fee": 9.99,
+        "usage_hours": 27.92,
+        "support_requests": 1,
+        "account_age_months": 14,
+        "failed_payments": 1,
+        "region": "america",
+        "device_type": "desktop",
+        "payment_method": "card",
+        "autopay_enabled": 1,
+    }
+    one = client.post("/predict", json=body)
+    assert one.status_code == 200
+    data = one.json()
+    assert data["churn"] in (0, 1)
+    assert set(data["probabilities"]) == {"0", "1"}
+    assert abs(sum(data["probabilities"].values()) - 1.0) < 1e-6
+
+    many = client.post("/predict", json=[body, body])
+    assert many.status_code == 200
+    assert isinstance(many.json(), list)
+    assert len(many.json()) == 2
+
+
+def test_predict_without_model_returns_503(monkeypatch):
+    monkeypatch.setattr(main, "clf_fitted", None)
+    response = client.post(
+        "/predict",
+        json={
+            "monthly_fee": 9.99,
+            "usage_hours": 1.0,
+            "support_requests": 0,
+            "account_age_months": 1,
+            "failed_payments": 0,
+            "region": "america",
+            "device_type": "desktop",
+            "payment_method": "card",
+            "autopay_enabled": 0,
+        },
+    )
+    assert response.status_code == 503
