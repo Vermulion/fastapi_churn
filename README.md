@@ -1,8 +1,8 @@
 # fastapi_churn
 
-Training **HTTP service** (Python + FastAPI) for **customer churn**: train a sklearn pipeline and later predict whether a customer leaves from usage and account fields.
+Training **HTTP service** (Python + FastAPI) for **customer churn**: train a sklearn pipeline and predict whether a customer leaves from usage and account fields.
 
-This is homework. `POST /predict` still **echoes** the request body. Training, split info, and saving/loading the pipeline are in place.
+This is homework. `POST /predict` returns predicted `churn` (0/1) and class probabilities. Train first (or have a saved model on disk).
 
 ## Setup
 
@@ -15,27 +15,31 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+Use **`.venv`**, not Conda `(base)`. FastAPI is installed only in the venv.
+
 ## Run
 
 ```bash
+source .venv/bin/activate
 uvicorn main:app --reload
 ```
 
 - API: <http://127.0.0.1:8000>
-- Interactive docs: <http://127.0.0.1:8000/docs>
+- Interactive docs: <http://127.0.0.1:8000/docs> (`POST /predict` has request/response examples)
 
-On startup the app tries to load a fitted pipeline from disk into `clf_fitted`. If the file is missing, the service still starts (`clf_fitted` is `None` until `POST /model/train`).
+On startup the app loads `models/churn_model.joblib` and `models/churn_model.meta.json` if they exist. If the joblib file is missing, the service still starts (`clf_fitted` is `None` until `POST /model/train`).
 
 ## Endpoints
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | `GET` | `/` | Health check |
-| `POST` | `/predict` | Body: feature vector (no `churn`). Echoes the same JSON. |
+| `POST` | `/predict` | One `FeatureVectorChurn` or a JSON array. Returns `churn` + `probabilities`. **503** if not trained. |
 | `GET` | `/dataset/preview` | First `N` CSV rows as JSON. Query: `?top=5` |
 | `GET` | `/dataset/info` | Row/column counts, feature names, `churn` class counts |
 | `GET` | `/dataset/split-info` | Train/test sizes and churn class shares |
-| `POST` | `/model/train` | Fit the pipeline, save it, return test `accuracy` and `f1` |
+| `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy` and `f1` |
+| `GET` | `/model/status` | `is_trained`, `trained_at` (UTC ISO), test `metrics` |
 
 Example health check:
 
@@ -49,12 +53,28 @@ Example train (after Uvicorn is up):
 curl -s -X POST http://127.0.0.1:8000/model/train
 ```
 
-Example predict:
+Example predict (one customer):
 
 ```bash
 curl -s http://127.0.0.1:8000/predict \
   -H "Content-Type: application/json" \
   -d '{"monthly_fee":9.99,"usage_hours":27.92,"support_requests":1,"account_age_months":14,"failed_payments":1,"region":"america","device_type":"desktop","payment_method":"card","autopay_enabled":1}'
+```
+
+Example response:
+
+```json
+{"churn": 1, "probabilities": {"0": 0.31, "1": 0.69}}
+```
+
+(`churn` and probabilities depend on the fitted model; numbers above are illustrative.)
+
+A JSON **array** of feature vectors returns a **list** of the same prediction objects.
+
+If the model is not trained:
+
+```json
+{"detail": "Model has not been trained yet. Call POST /model/train first."}
 ```
 
 ## Dataset
@@ -68,14 +88,16 @@ File: `data/churn_dataset.csv` (~2000 rows).
 | `region`, `device_type`, `payment_method` | string features |
 | `churn` | label: `1` = left, `0` = stayed |
 
+Categories in the CSV: `region` africa/america/asia/europe; `device_type` desktop/mobile/tablet; `payment_method` card/crypto/paypal.
+
 Train/test split: 80/20, `random_state=42`, stratified on `churn` (1600 / 400 rows).
 
 ## Model
 
 - sklearn `Pipeline`: `ColumnTransformer` (`StandardScaler` on numeric columns, `OneHotEncoder(handle_unknown="ignore")` on categoricals) + `LogisticRegression`.
-- **Save / load:** `joblib` via `save_churn_model` / `load_churn_model` in `model.py`. Missing file: `try_load_churn_model` returns `None` (startup does not crash).
-- Path: `MODEL_PATH` in `model.py` → `models/churn_model.joblib`.
-- After a successful `POST /model/train`, the fitted pipeline is written to that path and also kept in `clf_fitted`.
+- **Save / load:** `joblib` via `save_churn_model` / `load_churn_model` in `model.py`. Missing file: `try_load_churn_model` returns `None`.
+- Path: `MODEL_PATH` → `models/churn_model.joblib`. Sidecar: `models/churn_model.meta.json` (`trained_at`, test `metrics`).
+- After a successful `POST /model/train`, the pipeline and metadata are written to disk and kept in `clf_fitted` / `model_trained_at` / `model_metrics`.
 
 ## Tests
 
@@ -85,26 +107,36 @@ pytest
 
 Uses FastAPI `TestClient` (needs `httpx`). Train-endpoint tests patch `main.MODEL_PATH` to a pytest `tmp_path` so they do not write the real `models/` file.
 
+Example customers: `tests/test_predict_clients.py`. To **print** predictions in the terminal:
+
+```bash
+pytest tests/test_predict_clients.py -s -v
+```
+
 ## Project layout
 
 ```
-main.py              FastAPI routes, lifespan, clf_fitted
-model.py             Pipeline, train, joblib save/load
-schemas.py           Pydantic models
-dataset.py           CSV load, prepare, split, info
-tests/               pytest
-data/                churn_dataset.csv
-models/              fitted pipeline (created after train)
+main.py                    FastAPI routes, lifespan, clf_fitted
+model.py                   Pipeline, train, joblib save/load, metadata sidecar
+schemas.py                 Pydantic models
+predict_docs.py            OpenAPI text/examples for POST /predict
+dataset.py                 CSV load, prepare, split, info
+tests/test_dataset.py      pytest (routes, train, save/load, OpenAPI)
+tests/test_predict_clients.py   example customers on /predict
+data/                      churn_dataset.csv
+models/                    fitted pipeline + .meta.json after train
 ```
 
 - **`FeatureVectorChurn`**: inputs for prediction (no label).
 - **`DatasetRowChurn`**: one training row (features + `churn`).
+- **`PredictionResponseChurn`**: `churn` + `probabilities`.
+- **`ModelStatus`**: `is_trained`, `trained_at`, `metrics`.
 
 ## Libraries
 
 - **FastAPI** — HTTP API, validation, OpenAPI `/docs`.
 - **Uvicorn** — server that runs the FastAPI app.
-- **pandas** — read the CSV and compute dataset info.
+- **pandas** — read the CSV and build a DataFrame for `Pipeline.predict`.
 - **scikit-learn** — split, preprocess, LogisticRegression, metrics.
 - **joblib** — persist the fitted pipeline (comes with scikit-learn).
 - **pytest** / **httpx** — offline tests of routes and save/load.

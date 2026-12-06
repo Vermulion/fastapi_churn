@@ -1,8 +1,34 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import Optional
 
 
+FEATURE_VECTOR_EXAMPLE = {
+    "monthly_fee": 9.99,
+    "usage_hours": 27.92,
+    "support_requests": 1,
+    "account_age_months": 14,
+    "failed_payments": 1,
+    "region": "america",
+    "device_type": "desktop",
+    "payment_method": "card",
+    "autopay_enabled": 1,
+}
+
+PREDICTION_ONE_EXAMPLE = {
+    "churn": 1,
+    "probabilities": {"0": 0.22, "1": 0.78},
+}
+
+PREDICTION_LIST_EXAMPLE = [
+    PREDICTION_ONE_EXAMPLE,
+    {"churn": 0, "probabilities": {"0": 0.81, "1": 0.19}},
+]
+
+
 class FeatureVectorChurn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [FEATURE_VECTOR_EXAMPLE]},
+    )
 
     monthly_fee: float
     usage_hours: float
@@ -18,6 +44,10 @@ class DatasetRowChurn(FeatureVectorChurn):
     churn: int
 
 class PredictionResponseChurn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [PREDICTION_ONE_EXAMPLE]},
+    )
+
     churn: int
     probabilities: dict[str, float]
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from sklearn.metrics import accuracy_score, f1_score
 from contextlib import asynccontextmanager
 from typing import Any, Union
@@ -10,6 +10,12 @@ import pandas as pd
 
 
 from model import train, load_churn_metadata
+from predict_docs import (
+    PREDICT_DESCRIPTION,
+    PREDICT_OPENAPI_EXAMPLES,
+    PREDICT_RESPONSES,
+    PREDICT_SUMMARY,
+)
 from schemas import (
     FeatureVectorChurn,
     DatasetRowChurn,
@@ -58,7 +64,10 @@ def require_dataset() -> ChurnDataset:
 
 def require_model():
     if clf_fitted is None:
-        raise HTTPException(status_code=503, detail="Model is not loaded")
+        raise HTTPException(
+            status_code=503,
+            detail="Model has not been trained yet. Call POST /model/train first."
+             )
     return clf_fitted
 
 def _to_feature_frame(features: Union[FeatureVectorChurn, list[FeatureVectorChurn]]):
@@ -84,9 +93,16 @@ def _predictions_from_model(clf, X):
 def ml_churn_service_health_check():
     return {"message": "ml churn service is running"}
 
-@app.post("/predict")
+@app.post(
+    "/predict",
+    summary=PREDICT_SUMMARY,
+    description=PREDICT_DESCRIPTION,
+    responses=PREDICT_RESPONSES,
+)
 def predict(
-    features: Union[FeatureVectorChurn, list[FeatureVectorChurn]],
+    features: Union[FeatureVectorChurn, list[FeatureVectorChurn]] = Body(
+        openapi_examples=PREDICT_OPENAPI_EXAMPLES,
+    ),
 ) -> Union[PredictionResponseChurn, list[PredictionResponseChurn]]:
     clf = require_model()
     X, single = _to_feature_frame(features)
@@ -112,7 +128,6 @@ def train_model() -> dict[str, Any]:
     ds = require_dataset()
     clf, X_test, y_test = train(ds)
     clf_fitted = clf
-    save_churn_model(clf, MODEL_PATH)
     y_pred = clf.predict(X_test)
     model_metrics = {
         "accuracy": float(accuracy_score(y_test, y_pred)),
@@ -125,7 +140,7 @@ def train_model() -> dict[str, Any]:
         metadata={
             "trained_at": model_trained_at,
             "metrics": model_metrics,
-        }
+        },
     )
     return model_metrics
 

@@ -273,3 +273,29 @@ def test_predict_without_model_returns_503(monkeypatch):
         },
     )
     assert response.status_code == 503
+    assert "not been trained" in response.json()["detail"].lower()
+    assert "/model/train" in response.json()["detail"]
+
+
+def test_predict_openapi_includes_request_and_response_examples():
+    spec = client.get("/openapi.json").json()
+    predict = spec["paths"]["/predict"]["post"]
+    request_examples = predict["requestBody"]["content"]["application/json"][
+        "examples"
+    ]
+    assert "one" in request_examples
+    assert "many" in request_examples
+    assert request_examples["one"]["value"]["monthly_fee"] == 9.99
+    assert isinstance(request_examples["many"]["value"], list)
+
+    response_examples = predict["responses"]["200"]["content"]["application/json"][
+        "examples"
+    ]
+    assert response_examples["one"]["value"]["churn"] in (0, 1)
+    assert "probabilities" in response_examples["one"]["value"]
+    assert isinstance(response_examples["many"]["value"], list)
+
+    detail = predict["responses"]["503"]["content"]["application/json"]["example"][
+        "detail"
+    ]
+    assert "/model/train" in detail
