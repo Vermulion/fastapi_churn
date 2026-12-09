@@ -21,6 +21,7 @@ from schemas import (
     DatasetRowChurn,
     PredictionResponseChurn,
     ModelStatus,
+    TrainingConfigChurn,
 )
 
 from dataset import ChurnDataset
@@ -123,16 +124,24 @@ def dataset_split_info() -> dict[str, Any]:
     return dataset.split_info()
 
 @app.post("/model/train")
-def train_model() -> dict[str, Any]:
+def train_model(config: TrainingConfigChurn) -> dict[str, Any]:
     global clf_fitted, model_trained_at, model_metrics
     ds = require_dataset()
-    clf, X_test, y_test = train(ds)
+    try:
+        clf, X_test, y_test = train(
+            ds, config.model_type, config.hyperparameters
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     clf_fitted = clf
     y_pred = clf.predict(X_test)
+    
     model_metrics = {
         "accuracy": float(accuracy_score(y_test, y_pred)),
         "f1": float(f1_score(y_test, y_pred)),
+        "training_config": config.model_dump(),  # Добавляем данные из config
     }
+    
     model_trained_at = datetime.now(timezone.utc).isoformat()
     save_churn_model(
         clf,

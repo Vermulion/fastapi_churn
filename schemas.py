@@ -1,6 +1,5 @@
 from pydantic import BaseModel, ConfigDict
-from typing import Optional
-
+from typing import Optional, Any
 
 FEATURE_VECTOR_EXAMPLE = {
     "monthly_fee": 9.99,
@@ -51,10 +50,14 @@ class PredictionResponseChurn(BaseModel):
     churn: int
     probabilities: dict[str, float]
 
+class TrainingConfigChurn(BaseModel):
+    model_type: str
+    hyperparameters: dict[str, Any]
+
 class ModelMetrics(BaseModel):
     accuracy: float
     f1: float
-    
+    training_config: Optional[TrainingConfigChurn] = None
 class ModelStatus(BaseModel):
     is_trained: bool
     trained_at: Optional[str] = None

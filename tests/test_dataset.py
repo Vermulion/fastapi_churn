@@ -117,7 +117,10 @@ def test_model_train_endpoint_returns_accuracy_and_f1(tmp_path, monkeypatch):
     path = tmp_path / "churn_model.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", path)
 
-    response = client.post("/model/train")
+    response = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert response.status_code == 200
     body = response.json()
     assert 0.0 <= body["accuracy"] <= 1.0
@@ -134,7 +137,10 @@ def test_train_empty_csv_returns_400(tmp_path, monkeypatch):
     empty_csv.write_text(HEADER)
     monkeypatch.setattr(main, "dataset", ChurnDataset(empty_csv))
 
-    response = client.post("/model/train")
+    response = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert response.status_code == 400
     assert "not ready" in response.json()["detail"].lower() or "empty" in response.json()["detail"].lower()
 
@@ -195,7 +201,10 @@ def test_model_status_before_and_after_train(tmp_path, monkeypatch):
     assert before.json()["trained_at"] is None
     assert before.json()["metrics"] is None
 
-    trained = client.post("/model/train")
+    trained = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert trained.status_code == 200
 
     after = client.get("/model/status")
@@ -210,7 +219,10 @@ def test_status_survives_reload_via_metadata(tmp_path, monkeypatch):
     path = tmp_path / "churn_model.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", path)
 
-    train_resp = client.post("/model/train")
+    train_resp = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert train_resp.status_code == 200
     assert path.exists()
     assert path.with_suffix(".meta.json").exists()
@@ -229,7 +241,10 @@ def test_status_survives_reload_via_metadata(tmp_path, monkeypatch):
 def test_predict_one_and_list_return_churn_and_proba(tmp_path, monkeypatch):
     path = tmp_path / "churn_model.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", path)
-    train_resp = client.post("/model/train")
+    train_resp = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert train_resp.status_code == 200
 
     body = {
@@ -299,3 +314,22 @@ def test_predict_openapi_includes_request_and_response_examples():
         "detail"
     ]
     assert "/model/train" in detail
+
+import pytest
+from pydantic import ValidationError
+
+from schemas import TrainingConfigChurn
+
+
+def test_training_config_holds_model_type_and_hyperparameters():
+    cfg = TrainingConfigChurn(
+        model_type="random_forest",
+        hyperparameters={"n_estimators": 100, "max_depth": 5},
+    )
+    assert cfg.model_type == "random_forest"
+    assert cfg.hyperparameters["n_estimators"] == 100
+
+
+def test_training_config_rejects_a_missing_field():
+    with pytest.raises(ValidationError):
+        TrainingConfigChurn(model_type="logreg")

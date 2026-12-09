@@ -65,7 +65,10 @@ def _assert_prediction(body: dict) -> None:
 @pytest.fixture
 def trained(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "MODEL_PATH", tmp_path / "churn_model.joblib")
-    response = client.post("/model/train")
+    response = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {}},
+    )
     assert response.status_code == 200
     return client
 

@@ -4,6 +4,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
 from pathlib import Path
 
 import joblib
@@ -24,22 +25,46 @@ def fit_preprocessor(X_train, num_cols, cat_cols):
     preprocess.fit(X_train)
     return preprocess
 
-def build_model_pipeline(num_cols, cat_cols) -> Pipeline:
+def build_estimator(model_type: str, hyperparameters: dict | None = None):
+    params = {} if hyperparameters is None else dict(hyperparameters)
+    if model_type == "logreg":
+        params = {"max_iter": 1000, **params}
+        return LogisticRegression(**params)
+    if model_type == "random_forest":
+        params = {"random_state": 42, **params}
+        return RandomForestClassifier(**params)
+    raise ValueError(f"Unsupported model_type: {model_type}")
+
+def build_model_pipeline(
+    num_cols,
+    cat_cols,
+    model_type: str = "logreg",
+    hyperparameters: dict | None = None,
+) -> Pipeline:
     return Pipeline(
         [
             ("preprocess", build_preprocessor(num_cols, cat_cols)),
-            ("model", LogisticRegression(max_iter=1000)),
+            ("model", build_estimator(model_type, hyperparameters)),
         ]
     )
 
-def train_churn_model(X_train, y_train, num_cols, cat_cols) -> Pipeline:
-    clf = build_model_pipeline(num_cols, cat_cols)
-    clf.fit(X_train, y_train)  # original DataFrame, not _p
+def train_churn_model(
+    X_train,
+    y_train,
+    num_cols,
+    cat_cols,
+    model_type: str = "logreg",
+    hyperparameters: dict | None = None,
+) -> Pipeline:
+    clf = build_model_pipeline(num_cols, cat_cols, model_type, hyperparameters)
+    clf.fit(X_train, y_train)
     return clf
 
-def train(dataset):
+def train(dataset, model_type: str = "logreg", hyperparameters: dict | None = None):
     X_train, X_test, y_train, y_test, num_cols, cat_cols = dataset.split()
-    clf = train_churn_model(X_train, y_train, num_cols, cat_cols)
+    clf = train_churn_model(
+        X_train, y_train, num_cols, cat_cols, model_type, hyperparameters
+    )
     return clf, X_test, y_test
 
 def save_churn_model(model, filepath: Path | str = MODEL_PATH, metadata: dict | None = None) -> None:

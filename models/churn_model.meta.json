@@ -1,1 +1,1 @@
-{"trained_at": "2026-12-06T20:03:08.946727+00:00", "metrics": {"accuracy": 0.79, "f1": 0.045454545454545456}}
+{"trained_at": "2026-12-09T20:51:26.039339+00:00", "metrics": {"accuracy": 0.7775, "f1": 0.13592233009708737, "training_config": {"model_type": "random_forest", "hyperparameters": {"random_state": 42}}}}
