@@ -40,6 +40,7 @@ On startup the app loads `models/churn_model.joblib` and `models/churn_model.met
 | `GET` | `/dataset/split-info` | Train/test sizes and churn class shares |
 | `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy` and `f1` |
 | `GET` | `/model/status` | `is_trained`, `trained_at` (UTC ISO), test `metrics` |
+| `GET` | `/model/schema` | JSON Schema для `FeatureVectorChurn` (`properties`, `required`, `examples`) |
 
 Example health check:
 

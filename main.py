@@ -160,3 +160,7 @@ def model_status() -> ModelStatus:
         trained_at=model_trained_at,
         metrics=model_metrics,
     )
+
+@app.get("/model/schema")
+def get_model_schema() -> dict[str, Any]:
+    return FeatureVectorChurn.model_json_schema()
