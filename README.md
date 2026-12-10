@@ -34,13 +34,13 @@ On startup the app loads `models/churn_model.joblib` and `models/churn_model.met
 | Method | Path | Purpose |
 |--------|------|---------|
 | `GET` | `/` | Health check |
-| `POST` | `/predict` | One `FeatureVectorChurn` or a JSON array. Returns `churn` + `probabilities`. **503** if not trained. |
+| `POST` | `/predict` | One `FeatureVectorChurn` or a non-empty JSON array. Returns `churn` + `probabilities`. **503** if not trained. |
 | `GET` | `/dataset/preview` | First `N` CSV rows as JSON. Query: `?top=5` |
 | `GET` | `/dataset/info` | Row/column counts, feature names, `churn` class counts |
 | `GET` | `/dataset/split-info` | Train/test sizes and churn class shares |
-| `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy` and `f1` |
+| `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy`, `f1`, and `training_config` |
 | `GET` | `/model/status` | `is_trained`, `trained_at` (UTC ISO), test `metrics` |
-| `GET` | `/model/schema` | JSON Schema для `FeatureVectorChurn` (`properties`, `required`, `examples`) |
+| `GET` | `/model/schema` | JSON Schema for `FeatureVectorChurn` (`properties`, `required`, `examples`) |
 
 Example health check:
 
@@ -51,7 +51,9 @@ curl -s http://127.0.0.1:8000/
 Example train (after Uvicorn is up):
 
 ```bash
-curl -s -X POST http://127.0.0.1:8000/model/train
+curl -s -X POST http://127.0.0.1:8000/model/train \
+  -H "Content-Type: application/json" \
+  -d '{"model_type": "logreg", "hyperparameters": {"C": 1.0}}'
 ```
 
 Example predict (one customer):
@@ -72,10 +74,68 @@ Example response:
 
 A JSON **array** of feature vectors returns a **list** of the same prediction objects.
 
-If the model is not trained:
+## Error Handling
+
+All API errors follow a unified JSON structure (`ErrorResponse`):
 
 ```json
-{"detail": "Model has not been trained yet. Call POST /model/train first."}
+{
+  "code": "ERROR_CODE",
+  "message": "Human-readable description",
+  "details": null
+}
+```
+
+### `POST /model/train` Errors
+
+- **Dataset not loaded or empty (`400 Bad Request`):**
+
+```json
+{
+  "code": "EMPTY_DATASET",
+  "message": "Dataset is empty or not ready for training",
+  "details": null
+}
+```
+
+- **Unsupported `model_type` or invalid `hyperparameters` (`400 Bad Request`):**
+
+```json
+{
+  "code": "BAD_REQUEST",
+  "message": "Unsupported model_type: xgboost",
+  "details": null
+}
+```
+
+### `POST /predict` Errors
+
+- **Model not trained yet (`503 Service Unavailable`):**
+
+```json
+{
+  "code": "MODEL_NOT_TRAINED",
+  "message": "Model has not been trained yet. Call POST /model/train first.",
+  "details": {
+    "endpoint": "/model/train"
+  }
+}
+```
+
+- **Invalid value types, missing/extra features, or empty batch list `[]` (`422 Unprocessable Entity`):**
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Invalid input data",
+  "details": [
+    {
+      "field": "monthly_fee",
+      "issue": "Input should be a valid number, unable to parse string as a number",
+      "type": "float_parsing"
+    }
+  ]
+}
 ```
 
 ## Dataset
@@ -95,9 +155,9 @@ Train/test split: 80/20, `random_state=42`, stratified on `churn` (1600 / 400 ro
 
 ## Model
 
-- sklearn `Pipeline`: `ColumnTransformer` (`StandardScaler` on numeric columns, `OneHotEncoder(handle_unknown="ignore")` on categoricals) + `LogisticRegression`.
+- sklearn `Pipeline`: `ColumnTransformer` (`StandardScaler` on numeric columns, `OneHotEncoder(handle_unknown="ignore")` on categoricals) + `LogisticRegression` or `RandomForestClassifier`.
 - **Save / load:** `joblib` via `save_churn_model` / `load_churn_model` in `model.py`. Missing file: `try_load_churn_model` returns `None`.
-- Path: `MODEL_PATH` → `models/churn_model.joblib`. Sidecar: `models/churn_model.meta.json` (`trained_at`, test `metrics`).
+- Path: `MODEL_PATH` → `models/churn_model.joblib`. Sidecar: `models/churn_model.meta.json` (`trained_at`, test `metrics` including `training_config`).
 - After a successful `POST /model/train`, the pipeline and metadata are written to disk and kept in `clf_fitted` / `model_trained_at` / `model_metrics`.
 
 ## Tests

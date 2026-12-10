@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 from fastapi import Body, FastAPI, HTTPException
+from pydantic import Field
 from sklearn.metrics import accuracy_score, f1_score
 from contextlib import asynccontextmanager
 from typing import Any, Union
@@ -9,6 +10,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 
+from exceptions import register_exception_handlers
 from model import train, load_churn_metadata
 from predict_docs import (
     PREDICT_DESCRIPTION,
@@ -53,22 +55,41 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(lifespan=lifespan)
+register_exception_handlers(app)
 dataset = ChurnDataset()
 
 def require_dataset() -> ChurnDataset:
     global dataset
     if dataset is None:
-        raise HTTPException(status_code=400, detail="Dataset is not loaded yet")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "DATASET_NOT_LOADED",
+                "message": "Dataset is not loaded yet",
+                "details": {"endpoint": "/dataset/load"},  # укажите ваш эндпоинт загрузки
+            },
+        )
     if not dataset.is_ready():
-        raise HTTPException(status_code=400, detail="Dataset is not ready")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "EMPTY_DATASET",
+                "message": "Dataset is empty or not ready for training",
+                "details": None,
+            },
+        )
     return dataset
 
 def require_model():
     if clf_fitted is None:
         raise HTTPException(
             status_code=503,
-            detail="Model has not been trained yet. Call POST /model/train first."
-             )
+            detail={
+                "code": "MODEL_NOT_TRAINED",
+                "message": "Model has not been trained yet. Call POST /model/train first.",
+                "details": {"endpoint": "/model/train"},
+            },
+        )
     return clf_fitted
 
 def _to_feature_frame(features: Union[FeatureVectorChurn, list[FeatureVectorChurn]]):
@@ -101,7 +122,10 @@ def ml_churn_service_health_check():
     responses=PREDICT_RESPONSES,
 )
 def predict(
-    features: Union[FeatureVectorChurn, list[FeatureVectorChurn]] = Body(
+    features: Union[
+        FeatureVectorChurn,
+        Annotated[list[FeatureVectorChurn], Field(min_length=1)], # Запрещаем пустой список []
+    ] = Body(
         openapi_examples=PREDICT_OPENAPI_EXAMPLES,
     ),
 ) -> Union[PredictionResponseChurn, list[PredictionResponseChurn]]:
@@ -132,7 +156,14 @@ def train_model(config: TrainingConfigChurn) -> dict[str, Any]:
             ds, config.model_type, config.hyperparameters
         )
     except (ValueError, TypeError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "INVALID_TRAINING_CONFIG",
+                "message": str(exc),
+                "details": config.model_dump(),
+            },
+        ) from exc
     clf_fitted = clf
     y_pred = clf.predict(X_test)
     

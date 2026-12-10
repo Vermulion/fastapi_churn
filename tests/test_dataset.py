@@ -142,7 +142,9 @@ def test_train_empty_csv_returns_400(tmp_path, monkeypatch):
         json={"model_type": "logreg", "hyperparameters": {}},
     )
     assert response.status_code == 400
-    assert "not ready" in response.json()["detail"].lower() or "empty" in response.json()["detail"].lower()
+    body = response.json()
+    assert body["code"] == "EMPTY_DATASET"
+    assert "not ready" in body["message"].lower() or "empty" in body["message"].lower()
 
 
 def test_missing_csv_is_not_ready(tmp_path):
@@ -288,8 +290,10 @@ def test_predict_without_model_returns_503(monkeypatch):
         },
     )
     assert response.status_code == 503
-    assert "not been trained" in response.json()["detail"].lower()
-    assert "/model/train" in response.json()["detail"]
+    body = response.json()
+    assert body["code"] == "MODEL_NOT_TRAINED"
+    assert "not been trained" in body["message"].lower()
+
 
 
 def test_predict_openapi_includes_request_and_response_examples():

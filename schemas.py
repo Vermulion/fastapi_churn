@@ -26,6 +26,7 @@ PREDICTION_LIST_EXAMPLE = [
 
 class FeatureVectorChurn(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",  # Forbid excess features
         json_schema_extra={"examples": [FEATURE_VECTOR_EXAMPLE]},
     )
 
@@ -62,3 +63,8 @@ class ModelStatus(BaseModel):
     is_trained: bool
     trained_at: Optional[str] = None
     metrics: Optional[ModelMetrics] = None
+
+class ErrorResponse(BaseModel):
+    code: str
+    message: str
+    details: Optional[Any] = None
