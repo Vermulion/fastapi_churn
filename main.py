@@ -11,7 +11,7 @@ import pandas as pd
 
 
 from exceptions import register_exception_handlers
-from history import TrainingHistoryStore
+from history import MetricName, TrainingHistoryStore
 from model import evaluate_churn_model, train, load_churn_metadata
 from predict_docs import (
     PREDICT_DESCRIPTION,
@@ -22,11 +22,13 @@ from predict_docs import (
 from schemas import (
     FeatureVectorChurn,
     DatasetRowChurn,
+    ModelComparisonResponse,
     ModelMetrics,
     PredictionResponseChurn,
     ModelStatus,
     TrainingConfigChurn,
-    ModelMetricsHistoryResponse
+    ModelMetricsHistoryResponse,
+    ModelComparisonResponse
 )
 
 from dataset import ChurnDataset
@@ -223,3 +225,11 @@ def get_model_metrics(
         latest_metrics=model_metrics,
         history=recent_records,
     )
+
+@app.get("/model/compare", response_model=ModelComparisonResponse)
+def compare_models(
+    metric: MetricName = Query(default="f1", description="Metric for comparing congurations"),
+    model_type: Optional[str] = Query(default=None, description="Filter be type of the model"),
+    limit: int = Query(default=10, ge=1, le=100),
+) -> ModelComparisonResponse:
+    return history_store.compare(metric=metric, model_type=model_type, limit=limit)

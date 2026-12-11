@@ -83,3 +83,17 @@ class TrainingHistoryRecord(BaseModel):
 class ModelMetricsHistoryResponse(BaseModel):
     latest_metrics: Optional[ModelMetrics] = None
     history: list[TrainingHistoryRecord]
+
+class RunComparisonItem(BaseModel):
+    run_id: str
+    trained_at: str
+    model_type: str
+    hyperparameters: dict[str, Any]
+    metrics: dict[str, Optional[float]]
+    delta_from_best: Optional[float] = None  # How much worse is the worst launch (0.0 for the leader)
+
+class ModelComparisonResponse(BaseModel):
+    target_metric: str
+    total_runs: int
+    best_run: Optional[TrainingHistoryRecord] = None
+    leaderboard: list[RunComparisonItem]
