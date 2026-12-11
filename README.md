@@ -41,6 +41,8 @@ On startup the app loads `models/churn_model.joblib` and `models/churn_model.met
 | `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy`, `f1`, and `training_config` |
 | `GET` | `/model/status` | `is_trained`, `trained_at` (UTC ISO), test `metrics` |
 | `GET` | `/model/schema` | JSON Schema for `FeatureVectorChurn` (`properties`, `required`, `examples`) |
+| `GET` | `/model/metrics` | Latest model metrics + recent training history (`?limit=10&model_type=logreg`) |
+| `GET` | `/model/compare` | Rank recorded runs by `f1`, `roc_auc`, or `accuracy` (`?metric=f1&model_type=random_forest&limit=10`) |
 
 Example health check:
 
@@ -102,7 +104,7 @@ All API errors follow a unified JSON structure (`ErrorResponse`):
 
 ```json
 {
-  "code": "BAD_REQUEST",
+  "code": "INVALID_TRAINING_CONFIG",
   "message": "Unsupported model_type: xgboost",
   "details": null
 }
