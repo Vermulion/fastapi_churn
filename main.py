@@ -13,6 +13,7 @@ import pandas as pd
 from exceptions import register_exception_handlers
 from history import MetricName, TrainingHistoryStore
 from model import evaluate_churn_model, train, load_churn_metadata
+from model_docs import COMPARE_DESCRIPTION, COMPARE_RESPONSES, COMPARE_SUMMARY, METRICS_DESCRIPTION, METRICS_RESPONSES, METRICS_SUMMARY, TRAIN_DESCRIPTION, TRAIN_OPENAPI_EXAMPLES, TRAIN_RESPONSES, TRAIN_SUMMARY
 from predict_docs import (
     PREDICT_DESCRIPTION,
     PREDICT_OPENAPI_EXAMPLES,
@@ -156,8 +157,16 @@ def dataset_info() -> dict[str, Any]:
 def dataset_split_info() -> dict[str, Any]:
     return dataset.split_info()
 
-@app.post("/model/train")
-def train_model(config: TrainingConfigChurn) -> dict[str, Any]:
+@app.post(
+    "/model/train",
+    summary=TRAIN_SUMMARY,
+    description=TRAIN_DESCRIPTION,
+    responses=TRAIN_RESPONSES,
+)
+
+def train_model(
+    config: TrainingConfigChurn = Body(openapi_examples=TRAIN_OPENAPI_EXAMPLES),
+    ) -> dict[str, Any]:
     global clf_fitted, model_trained_at, model_metrics
     ds = require_dataset()
 
@@ -215,7 +224,14 @@ def model_status() -> ModelStatus:
 def get_model_schema() -> dict[str, Any]:
     return FeatureVectorChurn.model_json_schema()
 
-@app.get("/model/metrics", response_model=ModelMetricsHistoryResponse)
+@app.get(
+    "/model/metrics",
+    response_model=ModelMetricsHistoryResponse,
+    summary=METRICS_SUMMARY,
+    description=METRICS_DESCRIPTION,
+    responses=METRICS_RESPONSES,
+)
+
 def get_model_metrics(
     limit: int = Query(default=3, ge=1, le=100, description="How many of the latest records to return"),
     model_type: Optional[str] = Query(default=None, description="Filter by model type (e.g., logreg or random_forest)"),
@@ -226,7 +242,13 @@ def get_model_metrics(
         history=recent_records,
     )
 
-@app.get("/model/compare", response_model=ModelComparisonResponse)
+@app.get(
+    "/model/compare",
+    response_model=ModelComparisonResponse,
+    summary=COMPARE_SUMMARY,
+    description=COMPARE_DESCRIPTION,
+    responses=COMPARE_RESPONSES,
+)
 def compare_models(
     metric: MetricName = Query(default="f1", description="Metric for comparing congurations"),
     model_type: Optional[str] = Query(default=None, description="Filter be type of the model"),

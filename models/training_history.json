@@ -1,39 +1,9 @@
 [
   {
-    "run_id": "d8f06cf4-fe2b-4f6e-9200-2e85511b71f9",
-    "trained_at": "2026-12-11T20:02:02.353648+00:00",
-    "model_type": "random_forest",
-    "hyperparameters": {
-      "random_state": 42
-    },
-    "metrics": {
-      "accuracy": 0.7775,
-      "f1": 0.13592233009708737,
-      "roc_auc": 0.5840783312047679
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "50ca41de-d536-45f2-9528-d80ba009a4f9",
-    "trained_at": "2026-12-11T20:02:07.061904+00:00",
-    "model_type": "random_forest",
-    "hyperparameters": {
-      "random_state": 42
-    },
-    "metrics": {
-      "accuracy": 0.7775,
-      "f1": 0.13592233009708737,
-      "roc_auc": 0.5840783312047679
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "77cef33f-0d2a-4f58-9380-4658595fac5d",
-    "trained_at": "2026-12-11T20:03:36.640560+00:00",
+    "run_id": "02a025d8-7dd0-4826-8a8e-485f42b2f128",
+    "trained_at": "2026-12-11T21:18:05.294180+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "max_iter": 1000
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
@@ -42,12 +12,10 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "8127635d-4a7f-4367-be0e-a8a5d5759218",
-    "trained_at": "2026-12-11T20:38:44.379144+00:00",
+    "run_id": "f50ceb60-0276-48bf-a36a-79b3470c9f24",
+    "trained_at": "2026-12-11T21:18:05.404365+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "max_iter": 1100
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
@@ -56,12 +24,10 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "08247411-cd40-49cb-8000-caba3da4bd60",
-    "trained_at": "2026-12-11T20:39:08.189593+00:00",
+    "run_id": "d334b1f2-c138-48a3-884b-726b06832014",
+    "trained_at": "2026-12-11T21:18:05.423971+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "max_iter": 900
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
@@ -70,12 +36,10 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "d6750eb6-8fe2-479a-b285-85f7989bf094",
-    "trained_at": "2026-12-11T20:39:16.593436+00:00",
+    "run_id": "d6849870-68d2-4b9c-9165-ca7f889c62ec",
+    "trained_at": "2026-12-11T21:18:05.445635+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "max_iter": 500
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
@@ -84,68 +48,10 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "9b9b7178-2d5d-4891-b88f-af868a887e45",
-    "trained_at": "2026-12-11T20:40:08.150198+00:00",
+    "run_id": "8ed48170-2f17-4c7f-8938-0350febdcfb7",
+    "trained_at": "2026-12-11T21:18:05.741551+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "max_iter": 10
-    },
-    "metrics": {
-      "accuracy": 0.79,
-      "f1": 0.045454545454545456,
-      "roc_auc": 0.6089631951700918
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "b74764d8-aeaa-49e9-b537-a77643ba5932",
-    "trained_at": "2026-12-11T20:40:33.832862+00:00",
-    "model_type": "random_forest",
-    "hyperparameters": {
-      "random_state": 1000
-    },
-    "metrics": {
-      "accuracy": 0.7925,
-      "f1": 0.16161616161616163,
-      "roc_auc": 0.5814660010062309
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "223cbde3-108f-43f6-9ab2-2a6ca67d120d",
-    "trained_at": "2026-12-11T20:40:41.756968+00:00",
-    "model_type": "random_forest",
-    "hyperparameters": {
-      "random_state": 500
-    },
-    "metrics": {
-      "accuracy": 0.76,
-      "f1": 0.14285714285714285,
-      "roc_auc": 0.5773443244707612
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "1b76defa-f5ae-4ff5-bc1a-7f32eb7ddf85",
-    "trained_at": "2026-12-11T20:40:46.475820+00:00",
-    "model_type": "random_forest",
-    "hyperparameters": {
-      "random_state": 42
-    },
-    "metrics": {
-      "accuracy": 0.7775,
-      "f1": 0.13592233009708737,
-      "roc_auc": 0.5840783312047679
-    },
-    "dataset_rows": 2000
-  },
-  {
-    "run_id": "885f8809-4d49-410c-bbad-9f71b86e51e1",
-    "trained_at": "2026-12-11T20:43:35.456735+00:00",
-    "model_type": "logreg",
-    "hyperparameters": {
-      "C": 1.0
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
@@ -154,36 +60,44 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "277dc776-b45e-49f3-926d-a8b40139d0f3",
-    "trained_at": "2026-12-11T20:43:45.264212+00:00",
+    "run_id": "cfe07d03-ce35-4a1a-81c6-fecedff47d6b",
+    "trained_at": "2026-12-11T21:18:05.765693+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "C": 1.1
-    },
+    "hyperparameters": {},
     "metrics": {
       "accuracy": 0.79,
       "f1": 0.045454545454545456,
-      "roc_auc": 0.6089244939819652
+      "roc_auc": 0.6088857927938387
     },
     "dataset_rows": 2000
   },
   {
-    "run_id": "d6791a76-c553-4898-a6f7-d969b5af4e25",
-    "trained_at": "2026-12-11T20:43:51.299217+00:00",
+    "run_id": "f4de8e53-2863-40a7-82c4-d4f50799a97c",
+    "trained_at": "2026-12-11T21:18:05.790676+00:00",
     "model_type": "logreg",
-    "hyperparameters": {
-      "C": 1.4
-    },
+    "hyperparameters": {},
     "metrics": {
-      "accuracy": 0.7875,
-      "f1": 0.0449438202247191,
-      "roc_auc": 0.6089244939819652
+      "accuracy": 0.79,
+      "f1": 0.045454545454545456,
+      "roc_auc": 0.6088857927938387
     },
     "dataset_rows": 2000
   },
   {
-    "run_id": "97ff008a-94a8-48ad-a479-b5986d1d797e",
-    "trained_at": "2026-12-11T20:44:08.794928+00:00",
+    "run_id": "f56b1ba9-1395-40a0-bfba-7bebfc4f4d5a",
+    "trained_at": "2026-12-11T21:18:05.813774+00:00",
+    "model_type": "logreg",
+    "hyperparameters": {},
+    "metrics": {
+      "accuracy": 0.79,
+      "f1": 0.045454545454545456,
+      "roc_auc": 0.6088857927938387
+    },
+    "dataset_rows": 2000
+  },
+  {
+    "run_id": "d56ca1dd-4022-4494-9459-58968785f49a",
+    "trained_at": "2026-12-11T21:18:05.839017+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {

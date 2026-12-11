@@ -23,6 +23,58 @@ PREDICTION_LIST_EXAMPLE = [
     {"churn": 0, "probabilities": {"0": 0.81, "1": 0.19}},
 ]
 
+TRAINING_CONFIG_RF_EXAMPLE = {
+    "model_type": "random_forest",
+    "hyperparameters": {"n_estimators": 200, "max_depth": 8, "class_weight": "balanced"},
+}
+
+TRAINING_CONFIG_LOGREG_EXAMPLE = {
+    "model_type": "logreg",
+    "hyperparameters": {"C": 1.0, "class_weight": "balanced"},
+}
+
+MODEL_METRICS_EXAMPLE = {
+    "accuracy": 0.815,
+    "f1": 0.642,
+    "roc_auc": 0.851,
+    "training_config": TRAINING_CONFIG_LOGREG_EXAMPLE,
+}
+
+TRAINING_HISTORY_RECORD_EXAMPLE = {
+    "run_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "trained_at": "2026-12-11T20:15:00+00:00",
+    "model_type": "random_forest",
+    "hyperparameters": {"n_estimators": 200, "max_depth": 8, "class_weight": "balanced"},
+    "metrics": {"accuracy": 0.815, "f1": 0.642, "roc_auc": 0.851},
+    "dataset_rows": 2000,
+}
+
+MODEL_METRICS_HISTORY_EXAMPLE = {
+    "latest_metrics": MODEL_METRICS_EXAMPLE,
+    "history": [TRAINING_HISTORY_RECORD_EXAMPLE],
+}
+
+MODEL_COMPARISON_EXAMPLE = {
+    "target_metric": "f1",
+    "total_runs": 2,
+    "best_run": TRAINING_HISTORY_RECORD_EXAMPLE,
+    "leaderboard": [
+        {
+            **TRAINING_HISTORY_RECORD_EXAMPLE,
+            "delta_from_best": 0.0,
+        },
+        {
+            "run_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "trained_at": "2026-12-11T20:10:00+00:00",
+            "model_type": "logreg",
+            "hyperparameters": {"C": 1.0},
+            "metrics": {"accuracy": 0.785, "f1": 0.560, "roc_auc": 0.812},
+            "dataset_rows": 2000,
+            "delta_from_best": -0.082,
+        },
+    ],
+}
+
 
 class FeatureVectorChurn(BaseModel):
     model_config = ConfigDict(
@@ -52,11 +104,21 @@ class PredictionResponseChurn(BaseModel):
     probabilities: dict[str, float]
 
 class TrainingConfigChurn(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [TRAINING_CONFIG_LOGREG_EXAMPLE, TRAINING_CONFIG_RF_EXAMPLE]
+        },
+    )
+
     model_type: str
     hyperparameters: dict[str, Any]
 
 
 class ModelMetrics(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [MODEL_METRICS_EXAMPLE]},
+    )
+
     accuracy: float
     f1: float
     roc_auc: Optional[float] = None
@@ -81,6 +143,10 @@ class TrainingHistoryRecord(BaseModel):
     dataset_rows: Optional[int] = None 
 
 class ModelMetricsHistoryResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [MODEL_METRICS_HISTORY_EXAMPLE]},
+    )
+
     latest_metrics: Optional[ModelMetrics] = None
     history: list[TrainingHistoryRecord]
 
@@ -93,6 +159,10 @@ class RunComparisonItem(BaseModel):
     delta_from_best: Optional[float] = None  # How much worse is the worst launch (0.0 for the leader)
 
 class ModelComparisonResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [MODEL_COMPARISON_EXAMPLE]},
+    )
+
     target_metric: str
     total_runs: int
     best_run: Optional[TrainingHistoryRecord] = None
