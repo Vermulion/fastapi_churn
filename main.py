@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing import Annotated, Any
-from fastapi import Body, FastAPI, HTTPException
+from typing import Annotated, Any, Optional
+from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import Field
 from sklearn.metrics import accuracy_score, f1_score
 from contextlib import asynccontextmanager
@@ -11,7 +11,8 @@ import pandas as pd
 
 
 from exceptions import register_exception_handlers
-from model import train, load_churn_metadata
+from history import TrainingHistoryStore
+from model import evaluate_churn_model, train, load_churn_metadata
 from predict_docs import (
     PREDICT_DESCRIPTION,
     PREDICT_OPENAPI_EXAMPLES,
@@ -21,9 +22,11 @@ from predict_docs import (
 from schemas import (
     FeatureVectorChurn,
     DatasetRowChurn,
+    ModelMetrics,
     PredictionResponseChurn,
     ModelStatus,
     TrainingConfigChurn,
+    ModelMetricsHistoryResponse
 )
 
 from dataset import ChurnDataset
@@ -40,6 +43,7 @@ from model import (
 clf_fitted = None
 model_trained_at = None
 model_metrics = None
+history_store = TrainingHistoryStore()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -52,6 +56,9 @@ async def lifespan(app: FastAPI):
     else:
         model_trained_at = None
         model_metrics = None
+        
+    # load the training history when the service starts
+    history_store.load()
     yield
 
 app = FastAPI(lifespan=lifespan)
@@ -151,10 +158,9 @@ def dataset_split_info() -> dict[str, Any]:
 def train_model(config: TrainingConfigChurn) -> dict[str, Any]:
     global clf_fitted, model_trained_at, model_metrics
     ds = require_dataset()
+
     try:
-        clf, X_test, y_test = train(
-            ds, config.model_type, config.hyperparameters
-        )
+        clf, X_test, y_test = train(ds, config.model_type, config.hyperparameters)
     except (ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=400,
@@ -164,25 +170,36 @@ def train_model(config: TrainingConfigChurn) -> dict[str, Any]:
                 "details": config.model_dump(),
             },
         ) from exc
+
+    # 1. Compute metrics in model.py
+    metrics_values = evaluate_churn_model(clf, X_test, y_test)
+
+    # 2. Update model state
     clf_fitted = clf
-    y_pred = clf.predict(X_test)
-    
-    model_metrics = {
-        "accuracy": float(accuracy_score(y_test, y_pred)),
-        "f1": float(f1_score(y_test, y_pred)),
-        "training_config": config.model_dump(),  # Добавляем данные из config
-    }
-    
     model_trained_at = datetime.now(timezone.utc).isoformat()
+    model_metrics = {
+        **metrics_values,
+        "training_config": config.model_dump(),
+    }
+
+    # 3. Safe model artifacts to JSON
     save_churn_model(
         clf,
         MODEL_PATH,
-        metadata={
-            "trained_at": model_trained_at,
-            "metrics": model_metrics,
-        },
+        metadata={"trained_at": model_trained_at, "metrics": model_metrics},
     )
+
+    # 4. Write an entry to the learning history
+    history_store.add_record(
+        trained_at=model_trained_at,
+        model_type=config.model_type,
+        hyperparameters=config.hyperparameters,
+        metrics=metrics_values,
+        dataset_rows=len(ds.df) if hasattr(ds, "df") else None,
+    )
+
     return model_metrics
+
 
 @app.get("/model/status")
 def model_status() -> ModelStatus:
@@ -195,3 +212,14 @@ def model_status() -> ModelStatus:
 @app.get("/model/schema")
 def get_model_schema() -> dict[str, Any]:
     return FeatureVectorChurn.model_json_schema()
+
+@app.get("/model/metrics", response_model=ModelMetricsHistoryResponse)
+def get_model_metrics(
+    limit: int = Query(default=3, ge=1, le=100, description="How many of the latest records to return"),
+    model_type: Optional[str] = Query(default=None, description="Filter by model type (e.g., logreg or random_forest)"),
+) -> ModelMetricsHistoryResponse:
+    recent_records = history_store.get_recent(limit=limit, model_type=model_type)
+    return ModelMetricsHistoryResponse(
+        latest_metrics=model_metrics,
+        history=recent_records,
+    )

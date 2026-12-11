@@ -1,0 +1,44 @@
+[
+  {
+    "run_id": "d8f06cf4-fe2b-4f6e-9200-2e85511b71f9",
+    "trained_at": "2026-12-11T20:02:02.353648+00:00",
+    "model_type": "random_forest",
+    "hyperparameters": {
+      "random_state": 42
+    },
+    "metrics": {
+      "accuracy": 0.7775,
+      "f1": 0.13592233009708737,
+      "roc_auc": 0.5840783312047679
+    },
+    "dataset_rows": 2000
+  },
+  {
+    "run_id": "50ca41de-d536-45f2-9528-d80ba009a4f9",
+    "trained_at": "2026-12-11T20:02:07.061904+00:00",
+    "model_type": "random_forest",
+    "hyperparameters": {
+      "random_state": 42
+    },
+    "metrics": {
+      "accuracy": 0.7775,
+      "f1": 0.13592233009708737,
+      "roc_auc": 0.5840783312047679
+    },
+    "dataset_rows": 2000
+  },
+  {
+    "run_id": "77cef33f-0d2a-4f58-9380-4658595fac5d",
+    "trained_at": "2026-12-11T20:03:36.640560+00:00",
+    "model_type": "logreg",
+    "hyperparameters": {
+      "max_iter": 1000
+    },
+    "metrics": {
+      "accuracy": 0.79,
+      "f1": 0.045454545454545456,
+      "roc_auc": 0.6088857927938387
+    },
+    "dataset_rows": 2000
+  }
+]

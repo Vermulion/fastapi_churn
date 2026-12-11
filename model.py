@@ -1,6 +1,8 @@
 from __future__ import annotations
+from typing import Optional
 
 from sklearn.compose import ColumnTransformer
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
@@ -104,3 +106,16 @@ def metadata_path(filepath: Path | str = MODEL_PATH) -> Path:
     return Path(filepath).with_suffix(".meta.json")
     # models/churn_model.joblib → models/churn_model.meta.json
 
+def evaluate_churn_model(clf, X_test, y_test) -> dict[str, Optional[float]]:
+    y_pred = clf.predict(X_test)
+    
+    roc_auc: Optional[float] = None
+    if hasattr(clf, "predict_proba") and len(set(y_test)) > 1:
+        y_proba = clf.predict_proba(X_test)[:, 1]
+        roc_auc = float(roc_auc_score(y_test, y_proba))
+
+    return {
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "f1": float(f1_score(y_test, y_pred)),
+        "roc_auc": roc_auc,
+    }

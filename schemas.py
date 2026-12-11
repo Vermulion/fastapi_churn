@@ -55,10 +55,13 @@ class TrainingConfigChurn(BaseModel):
     model_type: str
     hyperparameters: dict[str, Any]
 
+
 class ModelMetrics(BaseModel):
     accuracy: float
     f1: float
+    roc_auc: Optional[float] = None
     training_config: Optional[TrainingConfigChurn] = None
+
 class ModelStatus(BaseModel):
     is_trained: bool
     trained_at: Optional[str] = None
@@ -68,3 +71,15 @@ class ErrorResponse(BaseModel):
     code: str
     message: str
     details: Optional[Any] = None
+
+class TrainingHistoryRecord(BaseModel):
+    run_id: str  # Unic ID (UUID or sequence number)
+    trained_at: str  # UTC ISO timestamp
+    model_type: str
+    hyperparameters: dict[str, Any]
+    metrics: dict[str, Optional[float]]  # {"accuracy": 0.81, "f1": 0.54, "roc_auc": 0.86}
+    dataset_rows: Optional[int] = None 
+
+class ModelMetricsHistoryResponse(BaseModel):
+    latest_metrics: Optional[ModelMetrics] = None
+    history: list[TrainingHistoryRecord]
