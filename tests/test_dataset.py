@@ -294,6 +294,103 @@ def test_predict_without_model_returns_503(monkeypatch):
     assert body["code"] == "MODEL_NOT_TRAINED"
     assert "not been trained" in body["message"].lower()
 
+def test_predict_pipeline_error_returns_structured_400(monkeypatch):
+    monkeypatch.setattr(main, "clf_fitted", object())
+
+    def boom(clf, X):
+        raise ValueError("feature names mismatch")
+
+    monkeypatch.setattr(main, "predict_churn", boom)
+    response = client.post(
+        "/predict",
+        json={
+            "monthly_fee": 9.99,
+            "usage_hours": 1.0,
+            "support_requests": 0,
+            "account_age_months": 1,
+            "failed_payments": 0,
+            "region": "america",
+            "device_type": "desktop",
+            "payment_method": "card",
+            "autopay_enabled": 0,
+        },
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == "PREDICTION_FAILED"
+    assert body["message"] == "feature names mismatch"
+    assert body["details"] is None
+    assert "detail" not in body
+
+
+def test_predict_keyerror_returns_structured_400(monkeypatch):
+    monkeypatch.setattr(main, "clf_fitted", object())
+
+    def boom(clf, X):
+        raise KeyError("monthly_fee")
+
+    monkeypatch.setattr(main, "predict_churn", boom)
+    response = client.post(
+        "/predict",
+        json={
+            "monthly_fee": 9.99,
+            "usage_hours": 1.0,
+            "support_requests": 0,
+            "account_age_months": 1,
+            "failed_payments": 0,
+            "region": "america",
+            "device_type": "desktop",
+            "payment_method": "card",
+            "autopay_enabled": 0,
+        },
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == "PREDICTION_FAILED"
+    assert "monthly_fee" in body["message"]
+    assert "detail" not in body
+
+
+def test_predict_rejects_unknown_feature(monkeypatch):
+    monkeypatch.setattr(main, "clf_fitted", object())
+    response = client.post(
+        "/predict",
+        json={
+            "monthly_fee": 9.99,
+            "usage_hours": 1.0,
+            "support_requests": 0,
+            "account_age_months": 1,
+            "failed_payments": 0,
+            "region": "america",
+            "device_type": "desktop",
+            "payment_method": "card",
+            "autopay_enabled": 0,
+            "loyalty_score": 1,
+        },
+    )
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert body["message"] == "Invalid input data"
+    assert any(item["type"] == "extra_forbidden" for item in body["details"])
+    assert "detail" not in body
+
+
+def test_predict_rejects_empty_list():
+    response = client.post("/predict", json=[])
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert isinstance(body["details"], list)
+    assert body["details"]
+    assert "detail" not in body
+
+
+def test_model_schema_forbids_extra_features():
+    schema = client.get("/model/schema").json()
+    assert schema["additionalProperties"] is False
+    assert "monthly_fee" in schema["properties"]
+    assert "churn" not in schema["properties"]
 
 
 def test_predict_openapi_includes_request_and_response_examples():
@@ -314,10 +411,20 @@ def test_predict_openapi_includes_request_and_response_examples():
     assert "probabilities" in response_examples["one"]["value"]
     assert isinstance(response_examples["many"]["value"], list)
 
-    detail = predict["responses"]["503"]["content"]["application/json"]["example"][
-        "detail"
-    ]
-    assert "/model/train" in detail
+    example_503 = predict["responses"]["503"]["content"]["application/json"]["example"]
+    assert example_503["code"] == "MODEL_NOT_TRAINED"
+    assert "/model/train" in example_503["message"]
+    assert "detail" not in example_503
+
+    example_400 = predict["responses"]["400"]["content"]["application/json"]["example"]
+    assert example_400["code"] == "PREDICTION_FAILED"
+    assert example_400["message"]
+    assert "detail" not in example_400
+
+    examples_422 = predict["responses"]["422"]["content"]["application/json"]["examples"]
+    assert examples_422["extra_field"]["value"]["code"] == "VALIDATION_ERROR"
+    assert examples_422["empty_list"]["value"]["code"] == "VALIDATION_ERROR"
+    assert "detail" not in examples_422["extra_field"]["value"]
 
 import pytest
 from pydantic import ValidationError

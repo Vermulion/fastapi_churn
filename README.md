@@ -27,18 +27,18 @@ uvicorn main:app --reload
 - API: <http://127.0.0.1:8000>
 - Interactive docs: <http://127.0.0.1:8000/docs> (`POST /predict` has request/response examples)
 
-On startup the app loads `models/churn_model.joblib` and `models/churn_model.meta.json` if they exist. If the joblib file is missing, the service still starts (`clf_fitted` is `None` until `POST /model/train`).
+On startup the app loads `models/churn_model.joblib`, `models/churn_model.meta.json`, and `models/training_history.json` if they exist. If the joblib file is missing, the service still starts (`clf_fitted` is `None` until `POST /model/train`).
 
 ## Endpoints
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | `GET` | `/` | Health check |
-| `POST` | `/predict` | One `FeatureVectorChurn` or a non-empty JSON array. Returns `churn` + `probabilities`. **503** if not trained. |
+| `POST` | `/predict` | One `FeatureVectorChurn` or a non-empty JSON array. Unknown fields are rejected. Returns `churn` + `probabilities`. **503** if not trained. **422** for a bad body. **400** if scoring fails. |
 | `GET` | `/dataset/preview` | First `N` CSV rows as JSON. Query: `?top=5` |
 | `GET` | `/dataset/info` | Row/column counts, feature names, `churn` class counts |
 | `GET` | `/dataset/split-info` | Train/test sizes and churn class shares |
-| `POST` | `/model/train` | Fit the pipeline, save it + metadata, return test `accuracy`, `f1`, and `training_config` |
+| `POST` | `/model/train` | Body: `model_type` (`logreg` or `random_forest`) and `hyperparameters`. Fits the pipeline, saves it + metadata, appends training history, returns test `accuracy`, `f1`, `roc_auc`, and `training_config`. |
 | `GET` | `/model/status` | `is_trained`, `trained_at` (UTC ISO), test `metrics` |
 | `GET` | `/model/schema` | JSON Schema for `FeatureVectorChurn` (`properties`, `required`, `examples`) |
 | `GET` | `/model/metrics` | Latest model metrics + recent training history (`?limit=10&model_type=logreg`) |
@@ -106,9 +106,11 @@ All API errors follow a unified JSON structure (`ErrorResponse`):
 {
   "code": "INVALID_TRAINING_CONFIG",
   "message": "Unsupported model_type: xgboost",
-  "details": null
+  "details": {"model_type": "xgboost", "hyperparameters": {}}
 }
 ```
+
+A hyperparameter the estimator does not accept uses the same `code`. `details` is the request body.
 
 ### `POST /predict` Errors
 
@@ -124,7 +126,17 @@ All API errors follow a unified JSON structure (`ErrorResponse`):
 }
 ```
 
-- **Invalid value types, missing/extra features, or empty batch list `[]` (`422 Unprocessable Entity`):**
+- **Pipeline could not score the batch (`400 Bad Request`):** pandas/sklearn `ValueError` or `KeyError` inside preparation or `predict_churn`.
+
+```json
+{
+  "code": "PREDICTION_FAILED",
+  "message": "Feature columns do not match the trained pipeline",
+  "details": null
+}
+```
+
+- **Invalid value types, missing/extra features, or empty batch list `[]` (`422 Unprocessable Entity`):** `FeatureVectorChurn` uses `extra="forbid"`. An empty JSON array fails `min_length=1`.
 
 ```json
 {
@@ -161,6 +173,7 @@ Train/test split: 80/20, `random_state=42`, stratified on `churn` (1600 / 400 ro
 - **Save / load:** `joblib` via `save_churn_model` / `load_churn_model` in `model.py`. Missing file: `try_load_churn_model` returns `None`.
 - Path: `MODEL_PATH` → `models/churn_model.joblib`. Sidecar: `models/churn_model.meta.json` (`trained_at`, test `metrics` including `training_config`).
 - After a successful `POST /model/train`, the pipeline and metadata are written to disk and kept in `clf_fitted` / `model_trained_at` / `model_metrics`.
+- Each successful train also appends one record to `models/training_history.json` (`run_id`, `model_type`, `hyperparameters`, metrics, `dataset_rows`). `GET /model/metrics` reads that file. `GET /model/compare` ranks runs by `f1`, `roc_auc`, or `accuracy`.
 
 ## Tests
 
@@ -179,21 +192,28 @@ pytest tests/test_predict_clients.py -s -v
 ## Project layout
 
 ```
-main.py                    FastAPI routes, lifespan, clf_fitted
-model.py                   Pipeline, train, joblib save/load, metadata sidecar
-schemas.py                 Pydantic models
-predict_docs.py            OpenAPI text/examples for POST /predict
-dataset.py                 CSV load, prepare, split, info
-tests/test_dataset.py      pytest (routes, train, save/load, OpenAPI)
+main.py                         FastAPI routes, lifespan, clf_fitted, history_store
+exceptions.py                   ErrorResponse handlers (HTTP, validation, prediction)
+model.py                        Pipeline, train, evaluate, joblib save/load
+history.py                      TrainingHistoryStore (metrics + compare)
+schemas.py                      Pydantic models, including ErrorResponse
+predict_docs.py                 OpenAPI text/examples for POST /predict
+model_docs.py                   OpenAPI text/examples for train, metrics, compare
+dataset.py                      CSV load, prepare, split, info
+tests/test_dataset.py           routes, train/save/load, predict errors, OpenAPI
+tests/test_history_and_metrics.py   history store, metrics, compare, train errors
+tests/test_model_selection.py   logreg / random forest hyperparameters
 tests/test_predict_clients.py   example customers on /predict
-data/                      churn_dataset.csv
-models/                    fitted pipeline + .meta.json after train
+data/                           churn_dataset.csv
+models/                         joblib, .meta.json, training_history.json after train
 ```
 
-- **`FeatureVectorChurn`**: inputs for prediction (no label).
+- **`FeatureVectorChurn`**: inputs for prediction (no label). Extra fields are forbidden.
 - **`DatasetRowChurn`**: one training row (features + `churn`).
 - **`PredictionResponseChurn`**: `churn` + `probabilities`.
+- **`TrainingConfigChurn`**: `model_type` + `hyperparameters` for `POST /model/train`.
 - **`ModelStatus`**: `is_trained`, `trained_at`, `metrics`.
+- **`ErrorResponse`**: `code`, `message`, `details` for every error body.
 
 ## Libraries
 

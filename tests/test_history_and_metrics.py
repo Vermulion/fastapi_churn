@@ -163,9 +163,41 @@ def test_get_model_compare_endpoint(isolated_storage):
     assert cmp_body["leaderboard"][1]["delta_from_best"] <= 0.0
 
 
+def test_train_unknown_model_type_returns_structured_400(isolated_storage):
+    response = client.post(
+        "/model/train",
+        json={"model_type": "xgboost", "hyperparameters": {}},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == "INVALID_TRAINING_CONFIG"
+    assert "xgboost" in body["message"]
+    assert body["details"]["model_type"] == "xgboost"
+    assert "detail" not in body
+
+
+def test_train_bad_hyperparameter_returns_structured_400(isolated_storage):
+    response = client.post(
+        "/model/train",
+        json={"model_type": "logreg", "hyperparameters": {"n_estimators": 10}},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == "INVALID_TRAINING_CONFIG"
+    assert body["details"]["model_type"] == "logreg"
+    assert body["details"]["hyperparameters"]["n_estimators"] == 10
+    assert "detail" not in body
+
+
 def test_openapi_docs_contain_train_examples():
     schema = client.get("/openapi.json").json()
     train_post = schema["paths"]["/model/train"]["post"]
     examples = train_post["requestBody"]["content"]["application/json"]["examples"]
     assert "logreg" in examples
     assert "random_forest" in examples
+
+    error_example = train_post["responses"]["400"]["content"]["application/json"]["example"]
+    assert error_example["code"] == "INVALID_TRAINING_CONFIG"
+    assert error_example["message"]
+    assert "model_type" in error_example["details"]
+    assert "detail" not in error_example

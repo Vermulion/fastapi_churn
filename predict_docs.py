@@ -4,6 +4,7 @@ from schemas import (
     FEATURE_VECTOR_EXAMPLE,
     PREDICTION_LIST_EXAMPLE,
     PREDICTION_ONE_EXAMPLE,
+    ErrorResponse,
 )
 
 PREDICT_SUMMARY = "Predict churn"
@@ -45,17 +46,68 @@ PREDICT_RESPONSES = {
             }
         },
     },
+    422: {
+        "model": ErrorResponse,
+        "description": "Wrong types, an unknown feature, or an empty list.",
+        "content": {
+            "application/json": {
+                "examples": {
+                    "extra_field": {
+                        "summary": "Unknown feature",
+                        "value": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "Invalid input data",
+                            "details": [
+                                {
+                                    "field": "loyalty_score",
+                                    "issue": "Extra inputs are not permitted",
+                                    "type": "extra_forbidden",
+                                }
+                            ],
+                        },
+                    },
+                    "empty_list": {
+                        "summary": "Empty batch",
+                        "value": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "Invalid input data",
+                            "details": [
+                                {
+                                    "field": "",
+                                    "issue": "List should have at least 1 item after validation, not 0",
+                                    "type": "too_short",
+                                }
+                            ],
+                        },
+                    },
+                }
+            }
+        },
+    },
+    400: {
+        "model": ErrorResponse,
+        "description": "The pipeline could not score this batch.",
+        "content": {
+            "application/json": {
+                "example": {
+                    "code": "PREDICTION_FAILED",
+                    "message": "Feature columns do not match the trained pipeline",
+                    "details": None,
+                }
+            }
+        },
+    },
     503: {
+        "model": ErrorResponse,
         "description": "Model has not been trained yet",
         "content": {
             "application/json": {
                 "example": {
-                    "detail": (
-                        "Model has not been trained yet. "
-                        "Call POST /model/train first."
-                    )
+                    "code": "MODEL_NOT_TRAINED",
+                    "message": "Model has not been trained yet. Call POST /model/train first.",
+                    "details": {"endpoint": "/model/train"},
                 }
-            },
+            }
         },
     },
 }

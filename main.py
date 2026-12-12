@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 
-from exceptions import register_exception_handlers
+from exceptions import PredictionFailed, register_exception_handlers
 from history import MetricName, TrainingHistoryStore
 from model import evaluate_churn_model, train, load_churn_metadata
 from model_docs import COMPARE_DESCRIPTION, COMPARE_RESPONSES, COMPARE_SUMMARY, METRICS_DESCRIPTION, METRICS_RESPONSES, METRICS_SUMMARY, TRAIN_DESCRIPTION, TRAIN_OPENAPI_EXAMPLES, TRAIN_RESPONSES, TRAIN_SUMMARY
@@ -140,10 +140,12 @@ def predict(
     ),
 ) -> Union[PredictionResponseChurn, list[PredictionResponseChurn]]:
     clf = require_model()
-    X, single = _to_feature_frame(features)
-    rows = _predictions_from_model(clf, X)
+    try:
+        X, single = _to_feature_frame(features)
+        rows = _predictions_from_model(clf, X)
+    except (ValueError, KeyError) as exc:
+        raise PredictionFailed(str(exc)) from exc
     return rows[0] if single else rows
-    
 
 @app.get("/dataset/preview")
 def dataset_preview(top: int = 5) -> list[DatasetRowChurn]:

@@ -48,7 +48,22 @@ async def validation_exception_handler(
     )
     return JSONResponse(status_code=422, content=error_body.model_dump())
 
+class PredictionFailed(Exception):
+    def __init__(self, message: str, details=None):
+        self.message = message
+        self.details = details
+
+
+async def prediction_failed_handler(request: Request, exc: PredictionFailed) -> JSONResponse:
+    body = ErrorResponse(
+        code="PREDICTION_FAILED",
+        message=exc.message,
+        details=exc.details,
+    )
+    return JSONResponse(status_code=400, content=body.model_dump())
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(PredictionFailed, prediction_failed_handler)
