@@ -183,6 +183,8 @@ pytest
 
 Uses FastAPI `TestClient` (needs `httpx`). Train-endpoint tests patch `main.MODEL_PATH` to a pytest `tmp_path` so they do not write the real `models/` file.
 
+`tests/test_prepare_and_train.py` calls `load_dataframe`, `prepare_data`, `train`, `predict_churn`, and `evaluate_churn_model` with no HTTP. Its last test is the full route flow: read `churn_dataset.csv`, `POST /model/train`, `GET /model/status`, `POST /predict`.
+
 Example customers: `tests/test_predict_clients.py`. To **print** predictions in the terminal:
 
 ```bash
@@ -203,6 +205,7 @@ dataset.py                      CSV load, prepare, split, info
 tests/test_dataset.py           routes, train/save/load, predict errors, OpenAPI
 tests/test_history_and_metrics.py   history store, metrics, compare, train errors
 tests/test_model_selection.py   logreg / random forest hyperparameters
+tests/test_prepare_and_train.py CSV load, prepare, train, evaluate, and the train → status → predict flow
 tests/test_predict_clients.py   example customers on /predict
 data/                           churn_dataset.csv
 models/                         joblib, .meta.json, training_history.json after train

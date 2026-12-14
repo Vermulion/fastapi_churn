@@ -29,6 +29,7 @@ dataset.py                   # CSV → DataFrame, prepare, split, info
 tests/test_dataset.py        # pytest (routes + train/save/load + predict errors + OpenAPI)
 tests/test_history_and_metrics.py
 tests/test_model_selection.py
+tests/test_prepare_and_train.py  # unit: load/prepare/train/evaluate; integration: CSV → train → status → predict
 tests/test_predict_clients.py
 data/churn_dataset.csv
 models/                      # joblib + .meta.json + training_history.json after POST /model/train
