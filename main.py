@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import sys
 from typing import Annotated, Any, Optional
 from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import Field
@@ -24,6 +26,7 @@ from schemas import (
     FeatureVectorChurn,
     DatasetRowChurn,
     ModelComparisonResponse,
+    ModelHealthCheckResponse,
     ModelMetrics,
     PredictionResponseChurn,
     ModelStatus,
@@ -62,10 +65,23 @@ async def lifespan(app: FastAPI):
         
     # load the training history when the service starts
     history_store.load()
+    if clf_fitted is None:
+        logger.info("no model loaded")
+    else:
+        logger.info("model loaded")
     yield
+
+def configure_logging() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stderr,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
 
 app = FastAPI(lifespan=lifespan)
 register_exception_handlers(app)
+logger = logging.getLogger("churn")
+configure_logging()
 dataset = ChurnDataset()
 
 def require_dataset() -> ChurnDataset:
@@ -145,6 +161,7 @@ def predict(
         rows = _predictions_from_model(clf, X)
     except (ValueError, KeyError) as exc:
         raise PredictionFailed(str(exc)) from exc
+    logger.info("predict rows=%s", len(rows))
     return rows[0] if single else rows
 
 @app.get("/dataset/preview")
@@ -186,7 +203,12 @@ def train_model(
 
     # 1. Compute metrics in model.py
     metrics_values = evaluate_churn_model(clf, X_test, y_test)
-
+    
+    logger.info(
+        "model trained model_type=%s f1=%s",
+        config.model_type,
+        metrics_values.get("f1"),
+    )
     # 2. Update model state
     clf_fitted = clf
     model_trained_at = datetime.now(timezone.utc).isoformat()
@@ -257,3 +279,10 @@ def compare_models(
     limit: int = Query(default=10, ge=1, le=100),
 ) -> ModelComparisonResponse:
     return history_store.compare(metric=metric, model_type=model_type, limit=limit)
+
+@app.get("/health")
+def health_check() -> ModelHealthCheckResponse:
+    return ModelHealthCheckResponse(
+        is_model_available=clf_fitted is not None,
+        dataset_is_loaded=dataset is not None and dataset.is_ready(),
+    )

@@ -167,3 +167,7 @@ class ModelComparisonResponse(BaseModel):
     total_runs: int
     best_run: Optional[TrainingHistoryRecord] = None
     leaderboard: list[RunComparisonItem]
+
+class ModelHealthCheckResponse(BaseModel):
+    is_model_available: bool
+    dataset_is_loaded: bool

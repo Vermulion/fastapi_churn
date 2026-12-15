@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 from pathlib import Path
 from sklearn.model_selection import train_test_split
@@ -25,6 +26,8 @@ CAT_COLS = [
     "payment_method",
     "autopay_enabled",
 ]
+
+logger = logging.getLogger("churn")
 
 
 def prepare_data(df: pd.DataFrame):
@@ -85,6 +88,10 @@ class ChurnDataset:
         self.df = load_dataframe(self.path)
         self.records = to_records(self.df)
         self.rows = to_rows(self.df)
+        if self.is_ready():
+            logger.info("dataset loaded rows=%s", len(self.df))
+        else:
+            logger.error("dataset not ready path=%s", self.path)
 
     def preview(self, n: int = 5) -> pd.DataFrame:
         return self.df.head(n)
