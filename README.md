@@ -1,8 +1,14 @@
 # fastapi_churn
 
-Training **HTTP service** (Python + FastAPI) for **customer churn**: train a sklearn pipeline and predict whether a customer leaves from usage and account fields.
+## Aim
 
-This is homework. `POST /predict` returns predicted `churn` (0/1) and class probabilities. Train first (or have a saved model on disk).
+HTTP service for **customer churn**. It loads `data/churn_dataset.csv`, trains a scikit-learn pipeline, and predicts whether a customer leaves.
+
+- `POST /model/train` fits the pipeline and saves it.
+- `POST /predict` returns `churn` (`0` stayed, `1` left) and class probabilities.
+- `GET /health` reports whether the model file is loaded and whether the CSV is ready.
+
+Train once (or start with `models/churn_model.joblib` already on disk) before calling `/predict`.
 
 ## Setup
 
@@ -17,7 +23,7 @@ pip install -r requirements.txt
 
 Use **`.venv`**, not Conda `(base)`. FastAPI is installed only in the venv.
 
-## Run
+## Run locally
 
 ```bash
 source .venv/bin/activate
@@ -25,15 +31,28 @@ uvicorn main:app --reload
 ```
 
 - API: <http://127.0.0.1:8000>
-- Interactive docs: <http://127.0.0.1:8000/docs> (`POST /predict` has request/response examples)
+- Interactive docs: <http://127.0.0.1:8000/docs>
+- Health: <http://127.0.0.1:8000/health>
 
-On startup the app loads `models/churn_model.joblib`, `models/churn_model.meta.json`, and `models/training_history.json` if they exist. If the joblib file is missing, the service still starts (`clf_fitted` is `None` until `POST /model/train`).
+On startup the app loads `models/churn_model.joblib`, `models/churn_model.meta.json`, and `models/training_history.json` if they exist. If the joblib file is missing, the service still starts. `/health` then returns `is_model_available: false` until `POST /model/train`.
+
+## Run with Docker
+
+From this folder (the file must be named `Dockerfile`):
+
+```bash
+docker build -t churn .
+docker run --rm -p 8000:8000 churn
+```
+
+The image includes the Python packages and `data/churn_dataset.csv`. It does not include a fitted model, so the first start logs `no model loaded`. Open <http://127.0.0.1:8000/health>, then call the same `/model/train` and `/predict` requests as below. `docker logs` shows the service stderr. Stop the container with Ctrl+C.
 
 ## Endpoints
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| `GET` | `/` | Health check |
+| `GET` | `/` | `{"message": "ml churn service is running"}` |
+| `GET` | `/health` | `is_model_available`, `dataset_is_loaded` |
 | `POST` | `/predict` | One `FeatureVectorChurn` or a non-empty JSON array. Unknown fields are rejected. Returns `churn` + `probabilities`. **503** if not trained. **422** for a bad body. **400** if scoring fails. |
 | `GET` | `/dataset/preview` | First `N` CSV rows as JSON. Query: `?top=5` |
 | `GET` | `/dataset/info` | Row/column counts, feature names, `churn` class counts |
@@ -47,21 +66,25 @@ On startup the app loads `models/churn_model.joblib`, `models/churn_model.meta.j
 Example health check:
 
 ```bash
-curl -s http://127.0.0.1:8000/
+curl -s http://127.0.0.1:8000/health
 ```
 
-Example train (after Uvicorn is up):
+### `POST /model/train`
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/model/train \
   -H "Content-Type: application/json" \
-  -d '{"model_type": "logreg", "hyperparameters": {"C": 1.0}}'
+  -d '{"model_type":"logreg","hyperparameters":{"C":1.0,"class_weight":"balanced"}}'
 ```
 
-Example predict (one customer):
+`model_type` is `logreg` or `random_forest`. `hyperparameters` overrides the estimator defaults (`max_iter` for logistic regression, `random_state` for the forest).
+
+### `POST /predict`
+
+One customer:
 
 ```bash
-curl -s http://127.0.0.1:8000/predict \
+curl -s -X POST http://127.0.0.1:8000/predict \
   -H "Content-Type: application/json" \
   -d '{"monthly_fee":9.99,"usage_hours":27.92,"support_requests":1,"account_age_months":14,"failed_payments":1,"region":"america","device_type":"desktop","payment_method":"card","autopay_enabled":1}'
 ```
@@ -159,7 +182,8 @@ File: `data/churn_dataset.csv` (~2000 rows).
 | Column | Role |
 |--------|------|
 | `monthly_fee`, `usage_hours` | float features |
-| `support_requests`, `account_age_months`, `failed_payments`, `autopay_enabled` | int features |
+| `support_requests`, `account_age_months`, `failed_payments` | int features |
+| `autopay_enabled` | `0` or `1` in the file; the pipeline treats it as categorical |
 | `region`, `device_type`, `payment_method` | string features |
 | `churn` | label: `1` = left, `0` = stayed |
 
@@ -194,6 +218,7 @@ pytest tests/test_predict_clients.py -s -v
 ## Project layout
 
 ```
+Dockerfile                     image: install requirements, copy the app and CSV, run Uvicorn
 main.py                         FastAPI routes, lifespan, clf_fitted, history_store
 exceptions.py                   ErrorResponse handlers (HTTP, validation, prediction)
 model.py                        Pipeline, train, evaluate, joblib save/load
@@ -203,6 +228,8 @@ predict_docs.py                 OpenAPI text/examples for POST /predict
 model_docs.py                   OpenAPI text/examples for train, metrics, compare
 dataset.py                      CSV load, prepare, split, info
 tests/test_dataset.py           routes, train/save/load, predict errors, OpenAPI
+tests/test_health.py            GET /health with and without a fitted model
+tests/test_logging.py           dataset, train, predict, and error log lines
 tests/test_history_and_metrics.py   history store, metrics, compare, train errors
 tests/test_model_selection.py   logreg / random forest hyperparameters
 tests/test_prepare_and_train.py CSV load, prepare, train, evaluate, and the train → status → predict flow

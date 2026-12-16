@@ -93,9 +93,6 @@ class ChurnDataset:
         else:
             logger.error("dataset not ready path=%s", self.path)
 
-    def preview(self, n: int = 5) -> pd.DataFrame:
-        return self.df.head(n)
-
     def prepare(self):
         return prepare_data(self.df)
 

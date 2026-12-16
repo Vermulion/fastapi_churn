@@ -7,8 +7,6 @@ from model import (
     try_load_churn_model,
 )
 
-from dataset import ChurnDataset
-
 from dataset import (
     CAT_COLS,
     NUM_COLS,

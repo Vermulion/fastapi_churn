@@ -1,7 +1,7 @@
 [
   {
-    "run_id": "f57fe918-1d11-4bc6-8589-bb75531f41e6",
-    "trained_at": "2026-12-16T20:49:42.741233+00:00",
+    "run_id": "98572094-50ac-4aae-ac8b-c4e7c0ab4806",
+    "trained_at": "2026-12-16T20:55:09.210858+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -12,8 +12,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "6f6a9efa-7d53-4a3c-be80-ade073f3741c",
-    "trained_at": "2026-12-16T20:49:42.854457+00:00",
+    "run_id": "00130a66-6b61-4334-8e86-bd884448737c",
+    "trained_at": "2026-12-16T20:55:09.324662+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -24,8 +24,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "956f3a23-4e27-4d92-8fbc-2e02b80de221",
-    "trained_at": "2026-12-16T20:49:42.876754+00:00",
+    "run_id": "b5df5d05-b3d9-40d0-bd23-2ed80c45e900",
+    "trained_at": "2026-12-16T20:55:09.345450+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -36,8 +36,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "d76d248f-f93f-411e-bd44-96b959d04f87",
-    "trained_at": "2026-12-16T20:49:42.899540+00:00",
+    "run_id": "27d27461-526a-40d2-acd8-0c75aad279b7",
+    "trained_at": "2026-12-16T20:55:09.367170+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -48,8 +48,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "d0422b76-2ffb-4455-99f9-20ea63d4f67f",
-    "trained_at": "2026-12-16T20:49:43.202796+00:00",
+    "run_id": "fdb72ac7-ea5f-4994-b2b8-4c226265566c",
+    "trained_at": "2026-12-16T20:55:09.681328+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -60,8 +60,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "64931144-21ee-467e-87ef-4a978730a1b8",
-    "trained_at": "2026-12-16T20:49:43.303233+00:00",
+    "run_id": "b5c82612-f592-48d3-8fb6-8ac8667d2808",
+    "trained_at": "2026-12-16T20:55:09.753360+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -72,8 +72,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "03b82045-2dfd-4455-99d4-b132d88e117c",
-    "trained_at": "2026-12-16T20:49:43.331454+00:00",
+    "run_id": "c919337f-313d-4d14-bb98-1136bae582cc",
+    "trained_at": "2026-12-16T20:55:09.775830+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -84,8 +84,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "2eb5f917-3382-483f-bbe2-ef986fb24e4d",
-    "trained_at": "2026-12-16T20:49:43.355961+00:00",
+    "run_id": "be6b6d01-52f9-47f5-a0cf-ef862cbf1024",
+    "trained_at": "2026-12-16T20:55:09.799858+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -96,8 +96,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "fa3308b1-3b81-4608-91a2-7e6cfbc6794d",
-    "trained_at": "2026-12-16T20:49:43.380508+00:00",
+    "run_id": "a161af3d-ba42-49a8-8fa7-83c83184dfb8",
+    "trained_at": "2026-12-16T20:55:09.823766+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {
@@ -108,8 +108,8 @@
     "dataset_rows": 2000
   },
   {
-    "run_id": "69a926bd-0a90-4be8-bcd6-8f246d24a950",
-    "trained_at": "2026-12-16T20:49:43.405406+00:00",
+    "run_id": "1a570d7c-c251-4b89-9d24-3ec509968cc2",
+    "trained_at": "2026-12-16T20:55:09.847252+00:00",
     "model_type": "logreg",
     "hyperparameters": {},
     "metrics": {

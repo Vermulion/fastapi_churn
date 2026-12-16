@@ -2,19 +2,16 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Annotated, Any, Optional
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Annotated, Any, Optional, Union
+
+import pandas as pd
 from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import Field
-from sklearn.metrics import accuracy_score, f1_score
-from contextlib import asynccontextmanager
-from typing import Any, Union
-from datetime import datetime, timezone
-import pandas as pd
-
 
 from exceptions import PredictionFailed, register_exception_handlers
 from history import MetricName, TrainingHistoryStore
-from model import evaluate_churn_model, train, load_churn_metadata
 from model_docs import COMPARE_DESCRIPTION, COMPARE_RESPONSES, COMPARE_SUMMARY, METRICS_DESCRIPTION, METRICS_RESPONSES, METRICS_SUMMARY, TRAIN_DESCRIPTION, TRAIN_OPENAPI_EXAMPLES, TRAIN_RESPONSES, TRAIN_SUMMARY
 from predict_docs import (
     PREDICT_DESCRIPTION,
@@ -27,25 +24,23 @@ from schemas import (
     DatasetRowChurn,
     ModelComparisonResponse,
     ModelHealthCheckResponse,
-    ModelMetrics,
     PredictionResponseChurn,
     ModelStatus,
     TrainingConfigChurn,
     ModelMetricsHistoryResponse,
-    ModelComparisonResponse
 )
 
 from dataset import ChurnDataset
 from model import (
     MODEL_PATH,
+    evaluate_churn_model,
+    load_churn_metadata,
+    predict_churn,
     save_churn_model,
     train,
     try_load_churn_model,
-    predict_churn,
 )
 
-
-# keep a fitted pipeline for a later /predict step (does not change /predict today)
 clf_fitted = None
 model_trained_at = None
 model_metrics = None
@@ -62,8 +57,7 @@ async def lifespan(app: FastAPI):
     else:
         model_trained_at = None
         model_metrics = None
-        
-    # load the training history when the service starts
+
     history_store.load()
     if clf_fitted is None:
         logger.info("no model loaded")
@@ -85,16 +79,6 @@ configure_logging()
 dataset = ChurnDataset()
 
 def require_dataset() -> ChurnDataset:
-    global dataset
-    if dataset is None:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "DATASET_NOT_LOADED",
-                "message": "Dataset is not loaded yet",
-                "details": {"endpoint": "/dataset/load"},  # укажите ваш эндпоинт загрузки
-            },
-        )
     if not dataset.is_ready():
         raise HTTPException(
             status_code=400,
@@ -150,7 +134,7 @@ def ml_churn_service_health_check():
 def predict(
     features: Union[
         FeatureVectorChurn,
-        Annotated[list[FeatureVectorChurn], Field(min_length=1)], # Запрещаем пустой список []
+        Annotated[list[FeatureVectorChurn], Field(min_length=1)],
     ] = Body(
         openapi_examples=PREDICT_OPENAPI_EXAMPLES,
     ),
@@ -201,15 +185,13 @@ def train_model(
             },
         ) from exc
 
-    # 1. Compute metrics in model.py
     metrics_values = evaluate_churn_model(clf, X_test, y_test)
-    
+
     logger.info(
         "model trained model_type=%s f1=%s",
         config.model_type,
         metrics_values.get("f1"),
     )
-    # 2. Update model state
     clf_fitted = clf
     model_trained_at = datetime.now(timezone.utc).isoformat()
     model_metrics = {
@@ -217,14 +199,12 @@ def train_model(
         "training_config": config.model_dump(),
     }
 
-    # 3. Safe model artifacts to JSON
     save_churn_model(
         clf,
         MODEL_PATH,
         metadata={"trained_at": model_trained_at, "metrics": model_metrics},
     )
 
-    # 4. Write an entry to the learning history
     history_store.add_record(
         trained_at=model_trained_at,
         model_type=config.model_type,
