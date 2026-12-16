@@ -1,5 +1,4 @@
 from __future__ import annotations
-from model import train_churn_model
 import main
 from model import (
     load_churn_model, 
@@ -17,39 +16,6 @@ from dataset import (
     check_churn_split,
     prepare_data,
 )
-import json
-import sys
-import time
-
-# region agent log
-_log_path = "/Users/user/Documents/ML/HW/HW_3/fast_api/.cursor/debug-507622.log"
-try:
-    import httpx  # noqa: F401
-
-    _httpx_ok, _httpx_err = True, None
-except Exception as _e:
-    _httpx_ok, _httpx_err = False, type(_e).__name__ + ": " + str(_e)
-_payload = {
-    "sessionId": "507622",
-    "runId": "pre-fix",
-    "hypothesisId": "C",
-    "location": "tests/test_dataset.py:import",
-    "message": "pytest import environment",
-    "data": {
-        "executable": sys.executable,
-        "httpx_ok": _httpx_ok,
-        "httpx_err": _httpx_err,
-        "cwd_in_path": any(
-            p.endswith("fast_api") or p == "" or p == "."
-            for p in sys.path
-        ),
-        "sys_path_head": sys.path[:5],
-    },
-    "timestamp": int(time.time() * 1000),
-}
-with open(_log_path, "a") as _f:
-    _f.write(json.dumps(_payload) + "\n")
-# endregion
 
 from fastapi.testclient import TestClient
 from main import app
